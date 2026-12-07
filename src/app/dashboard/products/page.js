@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus, Pencil, Eye, EyeOff, Shirt, AlertTriangle, Minus } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
-import { db, plainAll } from "@/lib/db";
+import { queryAll } from "@/lib/db";
 import { formatMoney, fileUrl, parseImages, LOW_STOCK_THRESHOLD, DEFAULT_SIZES } from "@/lib/utils";
 import { toggleProduct, adjustStock } from "./actions";
 
@@ -15,19 +15,13 @@ export default async function ProductsPage({ searchParams }) {
   const q = String(sp?.q || "").trim();
   const filter = sp?.filter || "all";
 
-  const products = plainAll(
-    db
-      .prepare(
-        `SELECT * FROM products WHERE business_id = ? AND deleted = 0 ${q ? "AND name LIKE ?" : ""} ORDER BY id DESC`
-      )
-      .all(...(q ? [business.id, `%${q}%`] : [business.id]))
+  const products = await queryAll(
+    `SELECT * FROM products WHERE business_id = ? AND deleted = 0 ${q ? "AND name LIKE ?" : ""} ORDER BY id DESC`,
+    q ? [business.id, `%${q}%`] : [business.id]
   );
-  const allVariants = plainAll(
-    db
-      .prepare(
-        `SELECT v.* FROM variants v JOIN products p ON p.id = v.product_id WHERE p.business_id = ? AND p.deleted = 0`
-      )
-      .all(business.id)
+  const allVariants = await queryAll(
+    `SELECT v.* FROM variants v JOIN products p ON p.id = v.product_id WHERE p.business_id = ? AND p.deleted = 0`,
+    [business.id]
   );
   let list = products.map((p) => {
     const variants = allVariants

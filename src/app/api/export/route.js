@@ -1,5 +1,5 @@
 import { getBusiness } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { queryAll } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -20,23 +20,24 @@ export async function GET(req) {
 
   let orders;
   if (ids.length) {
-    orders = db
-      .prepare(`SELECT * FROM orders WHERE business_id = ? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`)
-      .all(business.id, ...ids);
+    orders = await queryAll(
+      `SELECT * FROM orders WHERE business_id = ? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`,
+      [business.id, ...ids]
+    );
   } else {
-    orders = db
-      .prepare(`SELECT * FROM orders WHERE business_id = ? AND status IN ('CONFIRMED','PACKING') ORDER BY id`)
-      .all(business.id);
+    orders = await queryAll(
+      `SELECT * FROM orders WHERE business_id = ? AND status IN ('CONFIRMED','PACKING') ORDER BY id`,
+      [business.id]
+    );
   }
 
-  const itemStmt = db.prepare("SELECT product_name, size, color, qty FROM order_items WHERE order_id = ?");
   const header = [
     "Order ID", "Invoice No", "Customer Name", "Phone", "Address", "City", "Items", "Pieces",
     "Payment Method", "Payment Status", "COD Amount (Rs)", "Order Total (Rs)", "Note",
   ];
   const rows = [header];
   for (const o of orders) {
-    const items = itemStmt.all(o.id);
+    const items = await queryAll("SELECT product_name, size, color, qty FROM order_items WHERE order_id = ?", [o.id]);
     const cod = o.payment_status === "PAID" ? 0 : o.total;
     rows.push([
       o.code, o.invoice_no || "", o.customer_name, o.phone, o.address.replace(/\s*\n\s*/g, ", "), o.city,

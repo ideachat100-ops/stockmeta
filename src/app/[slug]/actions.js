@@ -1,11 +1,11 @@
 "use server";
 
-import { db } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { createOrder, OrderError } from "@/lib/orders";
 import { saveUpload, removeUpload } from "@/lib/uploads";
 
 export async function placeOrderAction(businessId, _prev, formData) {
-  const business = db.prepare("SELECT id FROM businesses WHERE id = ?").get(businessId);
+  const business = await queryOne("SELECT id FROM businesses WHERE id = ?", [businessId]);
   if (!business) return { error: "Store not found." };
 
   const name = String(formData.get("customer_name") || "").trim().slice(0, 100);
@@ -39,7 +39,7 @@ export async function placeOrderAction(businessId, _prev, formData) {
   }
 
   try {
-    const code = createOrder({
+    const code = await createOrder({
       businessId,
       items,
       customer: { name, phone, address, city, note },

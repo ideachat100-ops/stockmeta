@@ -65,7 +65,9 @@ export function waLink(phone, text) {
 }
 
 export function fileUrl(name) {
-  return name ? `/api/files/${name}` : null;
+  if (!name) return null;
+  if (name.startsWith("http://") || name.startsWith("https://")) return name;
+  return `/api/files/${name}`;
 }
 
 export function parseImages(json) {

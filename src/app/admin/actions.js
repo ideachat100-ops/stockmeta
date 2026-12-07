@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db, tx } from "@/lib/db";
+import { queryOne, execute, tx } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { addMonthsToDate } from "@/lib/subscription";
 
@@ -14,20 +14,21 @@ export async function savePlatformSettingsAction(_prev, formData) {
     return { error: "Monthly price must be 0 or more." };
   }
 
-  db.prepare(
+  await execute(
     `UPDATE platform_settings SET
       bank_name = ?, bank_branch = ?, bank_account_name = ?, bank_account_no = ?,
       contact_phone = ?, contact_whatsapp = ?, monthly_price = ?, note = ?
-     WHERE id = 1`
-  ).run(
-    str(formData, "bank_name", 100),
-    str(formData, "bank_branch", 100),
-    str(formData, "bank_account_name", 100),
-    str(formData, "bank_account_no", 50),
-    str(formData, "contact_phone", 30),
-    str(formData, "contact_whatsapp", 30),
-    monthlyPrice,
-    str(formData, "note", 500)
+     WHERE id = 1`,
+    [
+      str(formData, "bank_name", 100),
+      str(formData, "bank_branch", 100),
+      str(formData, "bank_account_name", 100),
+      str(formData, "bank_account_no", 50),
+      str(formData, "contact_phone", 30),
+      str(formData, "contact_whatsapp", 30),
+      monthlyPrice,
+      str(formData, "note", 500),
+    ]
   );
 
   revalidatePath("/admin");
@@ -40,10 +41,10 @@ export async function approveSubscriptionAction(formData) {
   const requestId = Number(formData.get("requestId"));
   const months = Math.max(1, Math.min(60, Math.floor(Number(formData.get("months")) || 1)));
 
-  tx(() => {
-    const req = db.prepare("SELECT * FROM subscription_requests WHERE id = ? AND status = 'PENDING'").get(requestId);
+  await tx(async (t) => {
+    const req = await t.queryOne("SELECT * FROM subscription_requests WHERE id = ? AND status = 'PENDING'", [requestId]);
     if (!req) return;
-    const biz = db.prepare("SELECT id, subscription_status, subscription_expires_at FROM businesses WHERE id = ?").get(req.business_id);
+    const biz = await t.queryOne("SELECT id, subscription_status, subscription_expires_at FROM businesses WHERE id = ?", [req.business_id]);
     if (!biz) return;
 
     const now = new Date();
@@ -54,13 +55,15 @@ export async function approveSubscriptionAction(formData) {
         : now;
     const newExp = addMonthsToDate(base, months).toISOString();
 
-    db.prepare(
-      "UPDATE businesses SET subscription_status = 'ACTIVE', subscription_expires_at = ?, subscription_months = ? WHERE id = ?"
-    ).run(newExp, months, biz.id);
+    await t.execute(
+      "UPDATE businesses SET subscription_status = 'ACTIVE', subscription_expires_at = ?, subscription_months = ? WHERE id = ?",
+      [newExp, months, biz.id]
+    );
 
-    db.prepare(
-      "UPDATE subscription_requests SET status = 'APPROVED', months_approved = ?, reviewed_at = datetime('now') WHERE id = ?"
-    ).run(months, requestId);
+    await t.execute(
+      "UPDATE subscription_requests SET status = 'APPROVED', months_approved = ?, reviewed_at = datetime('now') WHERE id = ?",
+      [months, requestId]
+    );
   });
 
   revalidatePath("/admin");
@@ -71,15 +74,15 @@ export async function rejectSubscriptionAction(formData) {
   await requireAdmin();
   const requestId = Number(formData.get("requestId"));
 
-  tx(() => {
-    const req = db.prepare("SELECT * FROM subscription_requests WHERE id = ? AND status = 'PENDING'").get(requestId);
+  await tx(async (t) => {
+    const req = await t.queryOne("SELECT * FROM subscription_requests WHERE id = ? AND status = 'PENDING'", [requestId]);
     if (!req) return;
-    db.prepare("UPDATE subscription_requests SET status = 'REJECTED', reviewed_at = datetime('now') WHERE id = ?").run(requestId);
+    await t.execute("UPDATE subscription_requests SET status = 'REJECTED', reviewed_at = datetime('now') WHERE id = ?", [requestId]);
 
-    const biz = db.prepare("SELECT subscription_status, subscription_expires_at FROM businesses WHERE id = ?").get(req.business_id);
+    const biz = await t.queryOne("SELECT subscription_status, subscription_expires_at FROM businesses WHERE id = ?", [req.business_id]);
     if (biz && biz.subscription_status === "PENDING") {
       const hasValid = biz.subscription_expires_at && new Date(biz.subscription_expires_at).getTime() > Date.now();
-      db.prepare("UPDATE businesses SET subscription_status = ? WHERE id = ?").run(hasValid ? "ACTIVE" : "NONE", req.business_id);
+      await t.execute("UPDATE businesses SET subscription_status = ? WHERE id = ?", [hasValid ? "ACTIVE" : "NONE", req.business_id]);
     }
   });
 
@@ -92,7 +95,7 @@ export async function grantBusinessMonthsAction(formData) {
   const businessId = Number(formData.get("businessId"));
   const months = Math.max(1, Math.min(60, Math.floor(Number(formData.get("months")) || 1)));
 
-  const biz = db.prepare("SELECT id, subscription_status, subscription_expires_at FROM businesses WHERE id = ?").get(businessId);
+  const biz = await queryOne("SELECT id, subscription_status, subscription_expires_at FROM businesses WHERE id = ?", [businessId]);
   if (!biz) return;
 
   const now = new Date();
@@ -103,9 +106,10 @@ export async function grantBusinessMonthsAction(formData) {
       : now;
   const newExp = addMonthsToDate(base, months).toISOString();
 
-  db.prepare(
-    "UPDATE businesses SET subscription_status = 'ACTIVE', subscription_expires_at = ?, subscription_months = ? WHERE id = ?"
-  ).run(newExp, months, businessId);
+  await execute(
+    "UPDATE businesses SET subscription_status = 'ACTIVE', subscription_expires_at = ?, subscription_months = ? WHERE id = ?",
+    [newExp, months, businessId]
+  );
 
   revalidatePath("/admin");
   revalidatePath("/dashboard", "layout");
@@ -114,7 +118,7 @@ export async function grantBusinessMonthsAction(formData) {
 export async function cancelBusinessSubscriptionAction(formData) {
   await requireAdmin();
   const businessId = Number(formData.get("businessId"));
-  db.prepare("UPDATE businesses SET subscription_status = 'EXPIRED', subscription_expires_at = datetime('now') WHERE id = ?").run(businessId);
+  await execute("UPDATE businesses SET subscription_status = 'EXPIRED', subscription_expires_at = datetime('now') WHERE id = ?", [businessId]);
   revalidatePath("/admin");
   revalidatePath("/dashboard", "layout");
 }

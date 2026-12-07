@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { LogOut, Shirt, AlertTriangle, Clock, ShieldCheck } from "lucide-react";
+import { LogOut, Shirt, AlertTriangle, Clock } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { fileUrl, formatDate } from "@/lib/utils";
-import { getSubscriptionInfo, isAdmin } from "@/lib/subscription";
+import { getSubscriptionInfo } from "@/lib/subscription";
 import { logoutAction } from "../(auth)/actions";
 import { SideNav, BottomNav } from "./DashNav";
 import StoreLink from "@/components/StoreLink";
@@ -12,11 +12,11 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }) {
   const business = await requireBusiness();
-  const { c: pendingCount } = db
-    .prepare("SELECT COUNT(*) AS c FROM orders WHERE business_id = ? AND status = 'PENDING'")
-    .get(business.id);
+  const { c: pendingCount } = (await queryOne(
+    "SELECT COUNT(*) AS c FROM orders WHERE business_id = ? AND status = 'PENDING'",
+    [business.id]
+  )) || { c: 0 };
   const sub = getSubscriptionInfo(business);
-  const admin = isAdmin(business);
 
   const logo = business.logo ? (
     <img src={fileUrl(business.logo)} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-slate-200" />
@@ -37,11 +37,6 @@ export default async function DashboardLayout({ children }) {
         </Link>
         <SideNav pendingCount={pendingCount} />
         <div className="mt-auto space-y-3">
-          {admin && (
-            <Link href="/admin" className="btn btn-brand btn-sm w-full">
-              <ShieldCheck size={15} /> Platform Admin
-            </Link>
-          )}
           <div>
             <p className="mb-1 px-1 text-xs font-medium text-slate-400">Your storefront</p>
             <StoreLink slug={business.slug} />
@@ -69,7 +64,7 @@ export default async function DashboardLayout({ children }) {
       </header>
 
       <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
-        {!admin && sub.expiringSoon && (
+        {sub.expiringSoon && (
           <div className="no-print mx-auto mb-5 flex max-w-7xl flex-col gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5">
               <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-700" />
@@ -83,7 +78,7 @@ export default async function DashboardLayout({ children }) {
             </Link>
           </div>
         )}
-        {!admin && sub.status === "EXPIRED" && (
+        {sub.status === "EXPIRED" && (
           <div className="no-print mx-auto mb-5 flex max-w-7xl flex-col gap-2 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-950 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5">
               <AlertTriangle size={18} className="mt-0.5 shrink-0 text-rose-700" />
@@ -97,7 +92,7 @@ export default async function DashboardLayout({ children }) {
             </Link>
           </div>
         )}
-        {!admin && sub.status === "PENDING" && (
+        {sub.status === "PENDING" && (
           <div className="no-print mx-auto mb-5 flex max-w-7xl items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
             <span className="flex items-center gap-2"><Clock size={16} className="shrink-0 text-sky-600" /> Your subscription payment request is pending admin confirmation.</span>
             <Link href="/dashboard/subscription" className="text-xs font-semibold underline">Details</Link>

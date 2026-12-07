@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CheckCircle2, FileText, MessageCircle, Shirt, ArrowLeft, Search } from "lucide-react";
-import { db, plain } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { getOrderByCode, getOrderItems, getOrderHistory } from "@/lib/orders";
 import { formatMoney, formatDate, fileUrl, waLink, STATUS_META } from "@/lib/utils";
 import StatusBadge, { PaymentBadge } from "@/components/StatusBadge";
@@ -12,7 +12,7 @@ export const metadata = { title: "Order Tracking" };
 export default async function TrackOrderPage({ params, searchParams }) {
   const { code } = await params;
   const sp = await searchParams;
-  const order = getOrderByCode(decodeURIComponent(code));
+  const order = await getOrderByCode(decodeURIComponent(code));
 
   if (!order) {
     return (
@@ -29,11 +29,9 @@ export default async function TrackOrderPage({ params, searchParams }) {
     );
   }
 
-  const business = plain(
-    db.prepare("SELECT id, name, slug, logo, phone, whatsapp FROM businesses WHERE id = ?").get(order.business_id)
-  );
-  const items = getOrderItems(order.id);
-  const history = getOrderHistory(order.id).reverse();
+  const business = await queryOne("SELECT id, name, slug, logo, phone, whatsapp FROM businesses WHERE id = ?", [order.business_id]);
+  const items = await getOrderItems(order.id);
+  const history = (await getOrderHistory(order.id)).reverse();
   const waTarget = business?.whatsapp || business?.phone;
 
   return (

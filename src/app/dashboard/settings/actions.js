@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
-import { db } from "@/lib/db";
+import { queryOne, execute } from "@/lib/db";
 import { requireBusiness } from "@/lib/auth";
 import { saveUpload, removeUpload } from "@/lib/uploads";
 import { slugify, RESERVED_SLUGS } from "@/lib/utils";
@@ -18,7 +18,7 @@ export async function saveProfile(_prev, formData) {
   if (name.length < 2) return { error: "Business name is required." };
   if (slug.length < 3) return { error: "Store link must have at least 3 letters or numbers." };
   if (RESERVED_SLUGS.has(slug)) return { error: "That store link is reserved. Please choose another." };
-  if (db.prepare("SELECT 1 FROM businesses WHERE slug = ? AND id != ?").get(slug, business.id)) {
+  if (await queryOne("SELECT 1 FROM businesses WHERE slug = ? AND id != ?", [slug, business.id])) {
     return { error: "That store link is already taken." };
   }
   if (!Number.isFinite(fee) || fee < 0) return { error: "Delivery fee must be 0 or more." };
@@ -38,13 +38,14 @@ export async function saveProfile(_prev, formData) {
     logo = null;
   }
 
-  db.prepare(
+  await execute(
     `UPDATE businesses SET name = ?, slug = ?, tagline = ?, logo = ?, address = ?, phone = ?, whatsapp = ?,
-      bank_name = ?, bank_branch = ?, bank_account_name = ?, bank_account_no = ?, delivery_fee = ? WHERE id = ?`
-  ).run(
-    name, slug, str(formData, "tagline", 140), logo, str(formData, "address", 400), str(formData, "phone", 30),
-    str(formData, "whatsapp", 30), str(formData, "bank_name", 80), str(formData, "bank_branch", 80),
-    str(formData, "bank_account_name", 80), str(formData, "bank_account_no", 40), fee, business.id
+      bank_name = ?, bank_branch = ?, bank_account_name = ?, bank_account_no = ?, delivery_fee = ? WHERE id = ?`,
+    [
+      name, slug, str(formData, "tagline", 140), logo, str(formData, "address", 400), str(formData, "phone", 30),
+      str(formData, "whatsapp", 30), str(formData, "bank_name", 80), str(formData, "bank_branch", 80),
+      str(formData, "bank_account_name", 80), str(formData, "bank_account_no", 40), fee, business.id,
+    ]
   );
   revalidatePath("/", "layout");
   return { ok: "Profile saved.", ts: Date.now() };
@@ -54,9 +55,9 @@ export async function changePassword(_prev, formData) {
   const business = await requireBusiness();
   const current = String(formData.get("current") || "");
   const next = String(formData.get("next") || "");
-  const row = db.prepare("SELECT password_hash FROM businesses WHERE id = ?").get(business.id);
+  const row = await queryOne("SELECT password_hash FROM businesses WHERE id = ?", [business.id]);
   if (!(await bcrypt.compare(current, row.password_hash))) return { error: "Current password is incorrect." };
   if (next.length < 8) return { error: "New password must be at least 8 characters." };
-  db.prepare("UPDATE businesses SET password_hash = ? WHERE id = ?").run(await bcrypt.hash(next, 10), business.id);
+  await execute("UPDATE businesses SET password_hash = ? WHERE id = ?", [await bcrypt.hash(next, 10), business.id]);
   return { ok: "Password changed.", ts: Date.now() };
 }

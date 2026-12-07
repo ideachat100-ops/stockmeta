@@ -1,10 +1,9 @@
-import Link from "next/link";
-import { ShieldCheck, LogOut, Store, Check, X, Clock, AlertTriangle, ExternalLink, Receipt, Users } from "lucide-react";
+import { ShieldCheck, LogOut, Check, X, Clock, AlertTriangle, ExternalLink, Receipt, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { db, plainAll } from "@/lib/db";
+import { queryAll } from "@/lib/db";
 import { getPlatformSettings, getSubscriptionInfo, syncSubscriptionExpiry, ADMIN_EMAIL } from "@/lib/subscription";
 import { formatDate, formatMoney, fileUrl } from "@/lib/utils";
-import { logoutAction } from "../(auth)/actions";
+import { adminLogoutAction } from "./login/actions";
 import AdminSettingsForm from "./AdminSettingsForm";
 import {
   savePlatformSettingsAction,
@@ -29,26 +28,25 @@ function SubBadge({ status }) {
 
 export default async function AdminPage() {
   const admin = await requireAdmin();
-  const settings = getPlatformSettings();
+  const settings = await getPlatformSettings();
 
-  const rawBusinesses = plainAll(
-    db.prepare("SELECT * FROM businesses WHERE LOWER(email) != ? ORDER BY id DESC").all(ADMIN_EMAIL)
+  const rawBusinesses = await queryAll(
+    "SELECT * FROM businesses WHERE LOWER(email) != ? ORDER BY id DESC",
+    [ADMIN_EMAIL]
   );
-  const businesses = rawBusinesses.map((b) => {
-    const synced = syncSubscriptionExpiry(b);
-    return { ...synced, sub: getSubscriptionInfo(synced) };
-  });
+  const businesses = await Promise.all(
+    rawBusinesses.map(async (b) => {
+      const synced = await syncSubscriptionExpiry(b);
+      return { ...synced, sub: getSubscriptionInfo(synced) };
+    })
+  );
 
-  const pendingRequests = plainAll(
-    db
-      .prepare(
-        `SELECT r.*, b.name AS business_name, b.email AS business_email, b.phone AS business_phone, b.slug AS business_slug
-         FROM subscription_requests r
-         JOIN businesses b ON b.id = r.business_id
-         WHERE r.status = 'PENDING'
-         ORDER BY r.id DESC`
-      )
-      .all()
+  const pendingRequests = await queryAll(
+    `SELECT r.*, b.name AS business_name, b.email AS business_email, b.phone AS business_phone, b.slug AS business_slug
+     FROM subscription_requests r
+     JOIN businesses b ON b.id = r.business_id
+     WHERE r.status = 'PENDING'
+     ORDER BY r.id DESC`
   );
 
   const activeCount = businesses.filter((b) => b.sub.active).length;
@@ -63,20 +61,15 @@ export default async function AdminPage() {
               <ShieldCheck size={20} />
             </span>
             <div>
-              <p className="text-sm font-extrabold">StockMate Platform Admin</p>
+              <p className="text-sm font-extrabold">Business Management System</p>
               <p className="text-xs text-slate-500">{admin.email}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Link href="/dashboard" className="btn btn-outline btn-sm">
-              <Store size={14} /> Store Dashboard
-            </Link>
-            <form action={logoutAction}>
-              <button className="btn btn-outline btn-sm text-rose-600">
-                <LogOut size={14} /> Log out
-              </button>
-            </form>
-          </div>
+          <form action={adminLogoutAction}>
+            <button className="btn btn-outline btn-sm text-rose-600">
+              <LogOut size={14} /> Log out
+            </button>
+          </form>
         </div>
       </header>
 

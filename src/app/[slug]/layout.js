@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Shirt, MessageCircle, Search } from "lucide-react";
-import { db, plain } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { fileUrl, waLink } from "@/lib/utils";
 import { StoreProvider, CartButton } from "./StoreContext";
 
@@ -9,10 +9,9 @@ export const dynamic = "force-dynamic";
 
 export default async function StoreLayout({ children, params }) {
   const { slug } = await params;
-  const business = plain(
-    db
-      .prepare("SELECT id, name, slug, tagline, logo, address, phone, whatsapp, delivery_fee FROM businesses WHERE slug = ?")
-      .get(slug)
+  const business = await queryOne(
+    "SELECT id, name, slug, tagline, logo, address, phone, whatsapp, delivery_fee FROM businesses WHERE slug = ?",
+    [slug]
   );
   if (!business) notFound();
 

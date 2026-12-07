@@ -14,10 +14,10 @@ export const metadata = { title: "Order details" };
 export default async function OrderDetailPage({ params }) {
   const business = await requireBusiness();
   const { id } = await params;
-  const order = getOwnerOrder(business.id, Number(id));
+  const order = await getOwnerOrder(business.id, Number(id));
   if (!order) notFound();
-  const items = getOrderItems(order.id);
-  const history = getOrderHistory(order.id).reverse();
+  const items = await getOrderItems(order.id);
+  const history = (await getOrderHistory(order.id)).reverse();
   const allowed = TRANSITIONS[order.status] || [];
   const profit = order.subtotal - order.cost_total;
   const slipIsPdf = order.payment_slip?.endsWith(".pdf");

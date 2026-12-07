@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { db, plain } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { getOrderByCode, getOrderItems } from "@/lib/orders";
 import InvoiceView from "@/components/InvoiceView";
 
@@ -8,13 +8,14 @@ export const metadata = { title: "Invoice" };
 
 export default async function PublicInvoicePage({ params }) {
   const { code } = await params;
-  const order = getOrderByCode(code);
+  const order = await getOrderByCode(code);
   if (!order || !order.invoice_no) notFound();
-  const business = plain(
-    db.prepare("SELECT id, name, slug, tagline, logo, address, phone FROM businesses WHERE id = ?").get(order.business_id)
+  const business = await queryOne(
+    "SELECT id, name, slug, tagline, logo, address, phone FROM businesses WHERE id = ?",
+    [order.business_id]
   );
   if (!business) notFound();
-  const items = getOrderItems(order.id);
+  const items = await getOrderItems(order.id);
   return (
     <InvoiceView
       business={business}

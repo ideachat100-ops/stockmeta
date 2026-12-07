@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { put, del } from "@vercel/blob";
 import { DATA_DIR } from "./db";
 
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
@@ -27,8 +28,8 @@ function isFile(f) {
 }
 
 /**
- * Save an uploaded File. kind: "public" (logos / product photos) or "slips" (private payment slips).
- * Returns the stored relative name, e.g. "public/abc.jpg", or null when no file was given.
+ * Save an uploaded File. Uses Vercel Blob when BLOB_READ_WRITE_TOKEN is set,
+ * otherwise writes to local data/uploads/<kind>/.
  */
 export async function saveUpload(file, kind = "public", maxMb = 5) {
   if (!isFile(file)) return null;
@@ -36,15 +37,30 @@ export async function saveUpload(file, kind = "public", maxMb = 5) {
   const ext = allowed[file.type];
   if (!ext) throw new Error(kind === "slips" ? "Slip must be an image or PDF." : "Only JPG, PNG, WEBP or GIF images are allowed.");
   if (file.size > maxMb * 1024 * 1024) throw new Error(`File is too large (max ${maxMb}MB).`);
+
+  const name = `${Date.now().toString(36)}-${crypto.randomBytes(8).toString("hex")}.${ext}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`${kind}/${name}`, buffer, {
+      access: "public",
+      contentType: file.type,
+    });
+    return blob.url;
+  }
+
   const dir = path.join(UPLOAD_DIR, kind);
   fs.mkdirSync(dir, { recursive: true });
-  const name = `${Date.now().toString(36)}-${crypto.randomBytes(8).toString("hex")}.${ext}`;
-  fs.writeFileSync(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
+  fs.writeFileSync(path.join(dir, name), buffer);
   return `${kind}/${name}`;
 }
 
 export function removeUpload(rel) {
   if (!rel) return;
+  if (rel.startsWith("http://") || rel.startsWith("https://")) {
+    if (process.env.BLOB_READ_WRITE_TOKEN) del(rel).catch(() => {});
+    return;
+  }
   const full = path.join(UPLOAD_DIR, rel);
   if (!full.startsWith(UPLOAD_DIR)) return;
   fs.rm(full, { force: true }, () => {});

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db, tx } from "@/lib/db";
+import { tx } from "@/lib/db";
 import { requireBusiness } from "@/lib/auth";
 import { saveUpload, removeUpload } from "@/lib/uploads";
 import { getPlatformSettings } from "@/lib/subscription";
@@ -12,7 +12,7 @@ export async function requestSubscriptionAction(_prev, formData) {
   const reference = String(formData.get("reference") || "").trim().slice(0, 100);
   const note = String(formData.get("note") || "").trim().slice(0, 300);
 
-  const settings = getPlatformSettings();
+  const settings = await getPlatformSettings();
   const amount = Number(settings?.monthly_price || 0) * months;
 
   let slip = null;
@@ -27,14 +27,15 @@ export async function requestSubscriptionAction(_prev, formData) {
   }
 
   try {
-    tx(() => {
-      db.prepare(
+    await tx(async (t) => {
+      await t.execute(
         `INSERT INTO subscription_requests (business_id, months_requested, amount, slip, reference, note, status)
-         VALUES (?, ?, ?, ?, ?, ?, 'PENDING')`
-      ).run(business.id, months, amount, slip, reference, note);
+         VALUES (?, ?, ?, ?, ?, ?, 'PENDING')`,
+        [business.id, months, amount, slip, reference, note]
+      );
 
       if (business.subscription_status !== "ACTIVE") {
-        db.prepare("UPDATE businesses SET subscription_status = 'PENDING' WHERE id = ?").run(business.id);
+        await t.execute("UPDATE businesses SET subscription_status = 'PENDING' WHERE id = ?", [business.id]);
       }
     });
   } catch (e) {

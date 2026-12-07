@@ -1,26 +1,24 @@
 import Link from "next/link";
 import { Shirt } from "lucide-react";
-import { db, plain, plainAll } from "@/lib/db";
+import { queryOne, queryAll } from "@/lib/db";
 import { formatMoney, fileUrl, parseImages } from "@/lib/utils";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const b = db.prepare("SELECT name, tagline FROM businesses WHERE slug = ?").get(slug);
+  const b = await queryOne("SELECT name, tagline FROM businesses WHERE slug = ?", [slug]);
   return b ? { title: b.name, description: b.tagline || `Shop ${b.name} online` } : { title: "Store" };
 }
 
 export default async function StorefrontPage({ params }) {
   const { slug } = await params;
-  const business = plain(db.prepare("SELECT id, name, slug, delivery_fee FROM businesses WHERE slug = ?").get(slug));
-  const products = plainAll(
-    db
-      .prepare("SELECT * FROM products WHERE business_id = ? AND active = 1 AND deleted = 0 ORDER BY id DESC")
-      .all(business.id)
+  const business = await queryOne("SELECT id, name, slug, delivery_fee FROM businesses WHERE slug = ?", [slug]);
+  const products = await queryAll(
+    "SELECT * FROM products WHERE business_id = ? AND active = 1 AND deleted = 0 ORDER BY id DESC",
+    [business.id]
   );
-  const variants = plainAll(
-    db
-      .prepare("SELECT v.* FROM variants v JOIN products p ON p.id = v.product_id WHERE p.business_id = ? AND p.active = 1 AND p.deleted = 0")
-      .all(business.id)
+  const variants = await queryAll(
+    "SELECT v.* FROM variants v JOIN products p ON p.id = v.product_id WHERE p.business_id = ? AND p.active = 1 AND p.deleted = 0",
+    [business.id]
   );
 
   const list = products.map((p) => {

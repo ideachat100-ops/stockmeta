@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { UPLOAD_DIR, MIME_BY_EXT } from "@/lib/uploads";
-import { getBusiness } from "@/lib/auth";
-import { isAdmin } from "@/lib/subscription";
-import { db } from "@/lib/db";
+import { getBusiness, getAdminSession } from "@/lib/auth";
+import { queryOne } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +16,13 @@ export async function GET(_req, { params }) {
 
   // Payment slips are private: only the owning business or platform admin may view them
   if (kind === "slips") {
-    const business = await getBusiness();
+    const [business, admin] = await Promise.all([getBusiness(), getAdminSession()]);
     const rel = `slips/${name}`;
     const owns =
-      business &&
-      (isAdmin(business) ||
-        db.prepare("SELECT 1 FROM orders WHERE business_id = ? AND payment_slip = ?").get(business.id, rel) ||
-        db.prepare("SELECT 1 FROM subscription_requests WHERE business_id = ? AND slip = ?").get(business.id, rel));
+      !!admin ||
+      (business &&
+        ((await queryOne("SELECT 1 FROM orders WHERE business_id = ? AND payment_slip = ?", [business.id, rel])) ||
+          (await queryOne("SELECT 1 FROM subscription_requests WHERE business_id = ? AND slip = ?", [business.id, rel]))));
     if (!owns) return new Response("Forbidden", { status: 403 });
   }
 

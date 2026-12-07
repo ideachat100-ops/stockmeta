@@ -8,9 +8,9 @@ export const metadata = { title: "Invoice" };
 export default async function OwnerInvoicePage({ params }) {
   const business = await requireBusiness();
   const { id } = await params;
-  const order = getOwnerOrder(business.id, Number(id));
+  const order = await getOwnerOrder(business.id, Number(id));
   if (!order || !order.invoice_no) notFound();
-  const items = getOrderItems(order.id);
+  const items = await getOrderItems(order.id);
   return (
     <InvoiceView
       business={business}

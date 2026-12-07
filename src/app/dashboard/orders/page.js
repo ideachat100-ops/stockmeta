@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Search, ShoppingBag } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
-import { db, plainAll } from "@/lib/db";
+import { queryAll } from "@/lib/db";
 import { formatMoney, formatDate, STATUS_META } from "@/lib/utils";
 import StatusBadge, { PaymentBadge } from "@/components/StatusBadge";
 
@@ -15,7 +15,7 @@ export default async function OrdersPage({ searchParams }) {
   const status = TABS.includes(sp?.status) ? sp.status : "ALL";
   const q = String(sp?.q || "").trim();
 
-  const countsRows = db.prepare("SELECT status, COUNT(*) AS c FROM orders WHERE business_id = ? GROUP BY status").all(business.id);
+  const countsRows = await queryAll("SELECT status, COUNT(*) AS c FROM orders WHERE business_id = ? GROUP BY status", [business.id]);
   const counts = Object.fromEntries(countsRows.map((r) => [r.status, r.c]));
   counts.ALL = countsRows.reduce((s, r) => s + r.c, 0);
 
@@ -23,11 +23,10 @@ export default async function OrdersPage({ searchParams }) {
   const args = [business.id];
   if (status !== "ALL") { where.push("status = ?"); args.push(status); }
   if (q) { where.push("(code LIKE ? OR customer_name LIKE ? OR phone LIKE ? OR invoice_no LIKE ?)"); args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
-  const orders = plainAll(
-    db.prepare(
-      `SELECT o.*, (SELECT SUM(qty) FROM order_items WHERE order_id = o.id) AS pieces
-       FROM orders o WHERE ${where.join(" AND ")} ORDER BY o.id DESC LIMIT 300`
-    ).all(...args)
+  const orders = await queryAll(
+    `SELECT o.*, (SELECT SUM(qty) FROM order_items WHERE order_id = o.id) AS pieces
+     FROM orders o WHERE ${where.join(" AND ")} ORDER BY o.id DESC LIMIT 300`,
+    args
   );
 
   return (

@@ -9,7 +9,7 @@ export async function updateStatusAction(orderId, _prev, formData) {
   const status = String(formData.get("status") || "");
   const note = String(formData.get("note") || "").slice(0, 300);
   try {
-    changeOrderStatus(business.id, orderId, status, note);
+    await changeOrderStatus(business.id, orderId, status, note);
   } catch (e) {
     if (e instanceof OrderError) return { error: e.message, ts: Date.now() };
     throw e;
@@ -21,7 +21,7 @@ export async function updateStatusAction(orderId, _prev, formData) {
 export async function paymentAction(formData) {
   const business = await requireBusiness();
   const orderId = Number(formData.get("orderId"));
-  setPaymentStatus(business.id, orderId, String(formData.get("payment_status")));
+  await setPaymentStatus(business.id, orderId, String(formData.get("payment_status")));
   revalidatePath("/dashboard", "layout");
 }
 
@@ -37,11 +37,11 @@ export async function bulkStatusAction(_prev, formData) {
     try {
       let target = status;
       if (status === "NEXT") {
-        const o = getOwnerOrder(business.id, id);
+        const o = await getOwnerOrder(business.id, id);
         target = (TRANSITIONS[o?.status] || []).find((s) => s !== "CANCELLED" && s !== "RETURNED");
         if (!target) continue;
       }
-      changeOrderStatus(business.id, id, target);
+      await changeOrderStatus(business.id, id, target);
       done++;
     } catch (e) {
       errors.push(e.message);

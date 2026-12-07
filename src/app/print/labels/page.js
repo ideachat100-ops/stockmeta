@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireBusiness } from "@/lib/auth";
-import { db, plainAll } from "@/lib/db";
+import { queryAll } from "@/lib/db";
 import { formatMoney, fileUrl } from "@/lib/utils";
 import PrintButton from "@/components/PrintButton";
 
@@ -17,17 +17,15 @@ export default async function LabelsPage({ searchParams }) {
     .slice(0, 200);
 
   const orders = ids.length
-    ? plainAll(
-        db
-          .prepare(`SELECT * FROM orders WHERE business_id = ? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`)
-          .all(business.id, ...ids)
+    ? await queryAll(
+        `SELECT * FROM orders WHERE business_id = ? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`,
+        [business.id, ...ids]
       )
     : [];
   const items = orders.length
-    ? plainAll(
-        db
-          .prepare(`SELECT order_id, SUM(qty) AS pcs FROM order_items WHERE order_id IN (${orders.map(() => "?").join(",")}) GROUP BY order_id`)
-          .all(...orders.map((o) => o.id))
+    ? await queryAll(
+        `SELECT order_id, SUM(qty) AS pcs FROM order_items WHERE order_id IN (${orders.map(() => "?").join(",")}) GROUP BY order_id`,
+        orders.map((o) => o.id)
       )
     : [];
   const pcs = Object.fromEntries(items.map((i) => [i.order_id, i.pcs]));

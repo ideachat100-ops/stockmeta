@@ -1,5 +1,5 @@
 import "server-only";
-import { db, plain } from "./db";
+import { queryOne, execute } from "./db";
 
 export const ADMIN_EMAIL = "ideachat100@gmail.com";
 export const EXPIRY_WARNING_DAYS = 7;
@@ -12,12 +12,12 @@ export function isAdmin(business) {
  * Automatically expires an ACTIVE subscription once its expiry timestamp has passed.
  * Returns the updated business object.
  */
-export function syncSubscriptionExpiry(business) {
+export async function syncSubscriptionExpiry(business) {
   if (!business) return business;
   if (business.subscription_status === "ACTIVE" && business.subscription_expires_at) {
     const exp = new Date(business.subscription_expires_at);
     if (!Number.isNaN(exp.getTime()) && exp.getTime() <= Date.now()) {
-      db.prepare("UPDATE businesses SET subscription_status = 'EXPIRED' WHERE id = ?").run(business.id);
+      await execute("UPDATE businesses SET subscription_status = 'EXPIRED' WHERE id = ?", [business.id]);
       return { ...business, subscription_status: "EXPIRED" };
     }
   }
@@ -44,8 +44,8 @@ export function getSubscriptionInfo(business) {
   return { active, status: active ? "ACTIVE" : status === "ACTIVE" ? "EXPIRED" : status, expiresAt, daysLeft, expiringSoon };
 }
 
-export function getPlatformSettings() {
-  return plain(db.prepare("SELECT * FROM platform_settings WHERE id = 1").get());
+export async function getPlatformSettings() {
+  return queryOne("SELECT * FROM platform_settings WHERE id = 1");
 }
 
 export function addMonthsToDate(baseDate, months) {

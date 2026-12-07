@@ -3,7 +3,7 @@ import {
   ShoppingBag, Clock, CheckCircle2, Wallet, TrendingUp, AlertTriangle, PackageX, ArrowRight, Truck, XCircle, Sparkles,
 } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
-import { db, plainAll } from "@/lib/db";
+import { queryOne, queryAll } from "@/lib/db";
 import { formatMoney, formatDate, LOW_STOCK_THRESHOLD, REVENUE_STATUSES } from "@/lib/utils";
 import StatusBadge, { PaymentBadge } from "@/components/StatusBadge";
 import StoreLink from "@/components/StoreLink";
@@ -38,49 +38,41 @@ export default async function DashboardPage({ searchParams }) {
   const sp = await searchParams;
   const bid = business.id;
 
-  const counts = db
-    .prepare(
-      `SELECT
-        COUNT(*) AS total,
-        SUM(status = 'PENDING') AS pending,
-        SUM(status IN ('CONFIRMED','PACKING','DISPATCHED')) AS processing,
-        SUM(status = 'DELIVERED') AS delivered,
-        SUM(status IN ('CANCELLED','RETURNED')) AS cancelled,
-        COALESCE(SUM(CASE WHEN status IN (${REV}) THEN total END), 0) AS revenue,
-        COALESCE(SUM(CASE WHEN status IN (${REV}) THEN subtotal - cost_total END), 0) AS profit,
-        COALESCE(SUM(CASE WHEN status = 'DELIVERED' THEN total END), 0) AS delivered_revenue,
-        COALESCE(SUM(CASE WHEN status = 'DELIVERED' THEN subtotal - cost_total END), 0) AS delivered_profit
-       FROM orders WHERE business_id = ?`
-    )
-    .get(bid);
-
-  const lowStock = plainAll(
-    db
-      .prepare(
-        `SELECT v.id, v.size, v.color, v.color_hex, v.stock, p.id AS product_id, p.name
-         FROM variants v JOIN products p ON p.id = v.product_id
-         WHERE p.business_id = ? AND p.deleted = 0 AND p.made_to_order = 0 AND v.stock < ?
-         ORDER BY v.stock ASC, p.name LIMIT 30`
-      )
-      .all(bid, LOW_STOCK_THRESHOLD)
+  const counts = await queryOne(
+    `SELECT
+      COUNT(*) AS total,
+      SUM(status = 'PENDING') AS pending,
+      SUM(status IN ('CONFIRMED','PACKING','DISPATCHED')) AS processing,
+      SUM(status = 'DELIVERED') AS delivered,
+      SUM(status IN ('CANCELLED','RETURNED')) AS cancelled,
+      COALESCE(SUM(CASE WHEN status IN (${REV}) THEN total END), 0) AS revenue,
+      COALESCE(SUM(CASE WHEN status IN (${REV}) THEN subtotal - cost_total END), 0) AS profit,
+      COALESCE(SUM(CASE WHEN status = 'DELIVERED' THEN total END), 0) AS delivered_revenue,
+      COALESCE(SUM(CASE WHEN status = 'DELIVERED' THEN subtotal - cost_total END), 0) AS delivered_profit
+     FROM orders WHERE business_id = ?`,
+    [bid]
   );
 
-  const inventory = db
-    .prepare(
-      `SELECT COUNT(DISTINCT p.id) AS products, COALESCE(SUM(v.stock),0) AS units, COALESCE(SUM(v.stock * p.cost_price),0) AS value
-       FROM products p LEFT JOIN variants v ON v.product_id = p.id WHERE p.business_id = ? AND p.deleted = 0`
-    )
-    .get(bid);
+  const lowStock = await queryAll(
+    `SELECT v.id, v.size, v.color, v.color_hex, v.stock, p.id AS product_id, p.name
+     FROM variants v JOIN products p ON p.id = v.product_id
+     WHERE p.business_id = ? AND p.deleted = 0 AND p.made_to_order = 0 AND v.stock < ?
+     ORDER BY v.stock ASC, p.name LIMIT 30`,
+    [bid, LOW_STOCK_THRESHOLD]
+  );
+
+  const inventory = await queryOne(
+    `SELECT COUNT(DISTINCT p.id) AS products, COALESCE(SUM(v.stock),0) AS units, COALESCE(SUM(v.stock * p.cost_price),0) AS value
+     FROM products p LEFT JOIN variants v ON v.product_id = p.id WHERE p.business_id = ? AND p.deleted = 0`,
+    [bid]
+  );
 
   // Revenue for the last 7 days (Sri Lanka time)
-  const daily = plainAll(
-    db
-      .prepare(
-        `SELECT date(created_at, '+330 minutes') AS d, SUM(total) AS revenue, COUNT(*) AS orders
-         FROM orders WHERE business_id = ? AND status IN (${REV}) AND created_at >= datetime('now', '-8 days')
-         GROUP BY d`
-      )
-      .all(bid)
+  const daily = await queryAll(
+    `SELECT date(created_at, '+330 minutes') AS d, SUM(total) AS revenue, COUNT(*) AS orders
+     FROM orders WHERE business_id = ? AND status IN (${REV}) AND created_at >= datetime('now', '-8 days')
+     GROUP BY d`,
+    [bid]
   );
   const days = [];
   for (let i = 6; i >= 0; i--) {
@@ -91,20 +83,15 @@ export default async function DashboardPage({ searchParams }) {
   }
   const maxRev = Math.max(1, ...days.map((d) => d.revenue));
 
-  const topProducts = plainAll(
-    db
-      .prepare(
-        `SELECT oi.product_name AS name, SUM(oi.qty) AS qty, SUM(oi.qty * (oi.unit_price - oi.unit_cost)) AS profit
-         FROM order_items oi JOIN orders o ON o.id = oi.order_id
-         WHERE o.business_id = ? AND o.status IN (${REV})
-         GROUP BY oi.product_name ORDER BY qty DESC LIMIT 5`
-      )
-      .all(bid)
+  const topProducts = await queryAll(
+    `SELECT oi.product_name AS name, SUM(oi.qty) AS qty, SUM(oi.qty * (oi.unit_price - oi.unit_cost)) AS profit
+     FROM order_items oi JOIN orders o ON o.id = oi.order_id
+     WHERE o.business_id = ? AND o.status IN (${REV})
+     GROUP BY oi.product_name ORDER BY qty DESC LIMIT 5`,
+    [bid]
   );
 
-  const recent = plainAll(
-    db.prepare("SELECT * FROM orders WHERE business_id = ? ORDER BY id DESC LIMIT 6").all(bid)
-  );
+  const recent = await queryAll("SELECT * FROM orders WHERE business_id = ? ORDER BY id DESC LIMIT 6", [bid]);
 
   const profileIncomplete = !business.logo || !business.address || !business.bank_account_no;
 

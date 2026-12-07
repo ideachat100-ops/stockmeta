@@ -1,5 +1,5 @@
 import { requireBusiness } from "@/lib/auth";
-import { db, plainAll } from "@/lib/db";
+import { queryOne, queryAll } from "@/lib/db";
 import DeliveryBoard from "./DeliveryBoard";
 import { bulkStatusAction } from "../orders/actions";
 
@@ -11,24 +11,20 @@ export default async function DeliveryPage({ searchParams }) {
   const tab = sp?.tab === "dispatched" ? "dispatched" : "ready";
   const statuses = tab === "dispatched" ? ["DISPATCHED"] : ["CONFIRMED", "PACKING"];
 
-  const orders = plainAll(
-    db
-      .prepare(
-        `SELECT * FROM orders WHERE business_id = ? AND status IN (${statuses.map(() => "?").join(",")}) ORDER BY id ASC`
-      )
-      .all(business.id, ...statuses)
+  const orders = await queryAll(
+    `SELECT * FROM orders WHERE business_id = ? AND status IN (${statuses.map(() => "?").join(",")}) ORDER BY id ASC`,
+    [business.id, ...statuses]
   );
   const ids = orders.map((o) => o.id);
   const items = ids.length
-    ? plainAll(db.prepare(`SELECT * FROM order_items WHERE order_id IN (${ids.map(() => "?").join(",")})`).all(...ids))
+    ? await queryAll(`SELECT * FROM order_items WHERE order_id IN (${ids.map(() => "?").join(",")})`, ids)
     : [];
   const withItems = orders.map((o) => ({ ...o, items: items.filter((i) => i.order_id === o.id) }));
 
-  const counts = db
-    .prepare(
-      `SELECT SUM(status IN ('CONFIRMED','PACKING')) AS ready, SUM(status = 'DISPATCHED') AS dispatched FROM orders WHERE business_id = ?`
-    )
-    .get(business.id);
+  const counts = await queryOne(
+    `SELECT SUM(status IN ('CONFIRMED','PACKING')) AS ready, SUM(status = 'DISPATCHED') AS dispatched FROM orders WHERE business_id = ?`,
+    [business.id]
+  );
 
   return (
     <div className="mx-auto max-w-7xl">

@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Clock, Lock } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
-import { db, plainAll } from "@/lib/db";
+import { queryAll } from "@/lib/db";
 import { getPlatformSettings, getSubscriptionInfo } from "@/lib/subscription";
 import { formatDate, formatMoney } from "@/lib/utils";
 import SubscriptionForm from "./SubscriptionForm";
@@ -13,10 +13,11 @@ export default async function SubscriptionPage({ searchParams }) {
   const business = await requireBusiness();
   const sp = await searchParams;
   const sub = getSubscriptionInfo(business);
-  const settings = getPlatformSettings();
+  const settings = await getPlatformSettings();
 
-  const history = plainAll(
-    db.prepare("SELECT * FROM subscription_requests WHERE business_id = ? ORDER BY id DESC LIMIT 10").all(business.id)
+  const history = await queryAll(
+    "SELECT * FROM subscription_requests WHERE business_id = ? ORDER BY id DESC LIMIT 10",
+    [business.id]
   );
 
   return (

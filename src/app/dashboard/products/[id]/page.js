@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
-import { db, plain, plainAll } from "@/lib/db";
+import { queryOne, queryAll } from "@/lib/db";
 import { parseImages } from "@/lib/utils";
 import ProductForm from "../ProductForm";
 import { updateProduct, deleteProduct } from "../actions";
@@ -13,9 +13,9 @@ export const metadata = { title: "Edit design" };
 export default async function EditProductPage({ params }) {
   const business = await requireBusiness();
   const { id } = await params;
-  const product = plain(db.prepare("SELECT * FROM products WHERE id = ? AND business_id = ? AND deleted = 0").get(Number(id), business.id));
+  const product = await queryOne("SELECT * FROM products WHERE id = ? AND business_id = ? AND deleted = 0", [Number(id), business.id]);
   if (!product) notFound();
-  const variants = plainAll(db.prepare("SELECT * FROM variants WHERE product_id = ? ORDER BY id").all(product.id));
+  const variants = await queryAll("SELECT * FROM variants WHERE product_id = ? ORDER BY id", [product.id]);
   product.imagesList = parseImages(product.images);
 
   return (
