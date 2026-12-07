@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { put, del } from "@vercel/blob";
-import { DATA_DIR } from "./db";
+import { DATA_DIR, execute } from "./db";
 
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
@@ -28,8 +28,10 @@ function isFile(f) {
 }
 
 /**
- * Save an uploaded File. Uses Vercel Blob when BLOB_READ_WRITE_TOKEN is set,
- * otherwise writes to local data/uploads/<kind>/.
+ * Save an uploaded File:
+ * 1) Vercel Blob when BLOB_READ_WRITE_TOKEN is set
+ * 2) Turso `uploaded_files` table on Vercel when Blob is not configured
+ * 3) Local `data/uploads/<kind>/` in local dev/self-hosted
  */
 export async function saveUpload(file, kind = "public", maxMb = 5) {
   if (!isFile(file)) return null;
@@ -49,6 +51,14 @@ export async function saveUpload(file, kind = "public", maxMb = 5) {
     return blob.url;
   }
 
+  if (process.env.VERCEL) {
+    await execute(
+      "INSERT INTO uploaded_files (name, kind, mime, data) VALUES (?, ?, ?, ?)",
+      [name, kind, file.type, buffer.toString("base64")]
+    );
+    return `${kind}/${name}`;
+  }
+
   const dir = path.join(UPLOAD_DIR, kind);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, name), buffer);
@@ -59,6 +69,11 @@ export function removeUpload(rel) {
   if (!rel) return;
   if (rel.startsWith("http://") || rel.startsWith("https://")) {
     if (process.env.BLOB_READ_WRITE_TOKEN) del(rel).catch(() => {});
+    return;
+  }
+  if (process.env.VERCEL) {
+    const name = rel.split("/").pop();
+    if (name) execute("DELETE FROM uploaded_files WHERE name = ?", [name]).catch(() => {});
     return;
   }
   const full = path.join(UPLOAD_DIR, rel);

@@ -27,12 +27,25 @@ export async function GET(_req, { params }) {
   }
 
   const full = path.join(UPLOAD_DIR, kind, name);
-  if (!full.startsWith(UPLOAD_DIR) || !fs.existsSync(full)) return new Response("Not found", { status: 404 });
-  const ext = name.split(".").pop().toLowerCase();
-  const data = fs.readFileSync(full);
-  return new Response(data, {
+  if (full.startsWith(UPLOAD_DIR) && fs.existsSync(full)) {
+    const ext = name.split(".").pop().toLowerCase();
+    const data = fs.readFileSync(full);
+    return new Response(data, {
+      headers: {
+        "Content-Type": MIME_BY_EXT[ext] || "application/octet-stream",
+        "Cache-Control": kind === "public" ? "public, max-age=31536000, immutable" : "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  // Fallback to Turso DB-stored uploads (used on Vercel when Vercel Blob is not configured)
+  const row = await queryOne("SELECT mime, data FROM uploaded_files WHERE name = ? AND kind = ?", [name, kind]);
+  if (!row) return new Response("Not found", { status: 404 });
+
+  return new Response(Buffer.from(row.data, "base64"), {
     headers: {
-      "Content-Type": MIME_BY_EXT[ext] || "application/octet-stream",
+      "Content-Type": row.mime || "application/octet-stream",
       "Cache-Control": kind === "public" ? "public, max-age=31536000, immutable" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },
