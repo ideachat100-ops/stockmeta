@@ -14,17 +14,19 @@ const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 function getSecret() {
   if (process.env.AUTH_SECRET) return new TextEncoder().encode(process.env.AUTH_SECRET);
-  for (const dir of [DATA_DIR, "/tmp"]) {
-    try {
-      const file = path.join(dir, ".auth-secret");
-      fs.mkdirSync(dir, { recursive: true });
-      if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(48).toString("hex"));
-      return new TextEncoder().encode(fs.readFileSync(file, "utf8").trim());
-    } catch {
-      // try next directory (e.g. /tmp on serverless)
-    }
+  if (process.env.VERCEL) {
+    // On Vercel serverless, /tmp is not shared across instances—use a deterministic fallback when AUTH_SECRET is unset
+    const seed = process.env.VERCEL_PROJECT_ID || process.env.TURSO_DATABASE_URL || "stockmate-vercel-secret";
+    return new TextEncoder().encode(crypto.createHash("sha256").update(seed).digest("hex"));
   }
-  return new TextEncoder().encode("stockmate-fallback-secret-set-AUTH_SECRET-in-env");
+  try {
+    const file = path.join(DATA_DIR, ".auth-secret");
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(48).toString("hex"));
+    return new TextEncoder().encode(fs.readFileSync(file, "utf8").trim());
+  } catch {
+    return new TextEncoder().encode("stockmate-fallback-secret-set-AUTH_SECRET-in-env");
+  }
 }
 
 function cookieOpts(maxAge = MAX_AGE) {
