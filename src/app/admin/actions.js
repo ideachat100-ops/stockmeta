@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { queryOne, execute, tx } from "@/lib/db";
+import { queryOne, queryAll, execute, tx } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { addMonthsToDate } from "@/lib/subscription";
+import { removeUpload } from "@/lib/uploads";
+import { parseImages } from "@/lib/utils";
 
 const str = (fd, k, max = 300) => String(fd.get(k) || "").trim().slice(0, max);
 
@@ -121,4 +123,35 @@ export async function cancelBusinessSubscriptionAction(formData) {
   await execute("UPDATE businesses SET subscription_status = 'EXPIRED', subscription_expires_at = datetime('now') WHERE id = ?", [businessId]);
   revalidatePath("/admin");
   revalidatePath("/dashboard", "layout");
+}
+
+export async function deleteBusinessAction(formData) {
+  await requireAdmin();
+  const businessId = Number(formData.get("businessId"));
+  if (!businessId) return;
+
+  // Collect uploaded file references to clean up after DB deletion
+  const biz = await queryOne("SELECT logo FROM businesses WHERE id = ?", [businessId]);
+  if (!biz) return;
+  const products = await queryAll("SELECT images FROM products WHERE business_id = ?", [businessId]);
+  const orders = await queryAll("SELECT payment_slip FROM orders WHERE business_id = ?", [businessId]);
+  const reqs = await queryAll("SELECT slip FROM subscription_requests WHERE business_id = ?", [businessId]);
+
+  await tx(async (t) => {
+    await t.execute("DELETE FROM order_history WHERE order_id IN (SELECT id FROM orders WHERE business_id = ?)", [businessId]);
+    await t.execute("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE business_id = ?)", [businessId]);
+    await t.execute("DELETE FROM orders WHERE business_id = ?", [businessId]);
+    await t.execute("DELETE FROM variants WHERE product_id IN (SELECT id FROM products WHERE business_id = ?)", [businessId]);
+    await t.execute("DELETE FROM products WHERE business_id = ?", [businessId]);
+    await t.execute("DELETE FROM subscription_requests WHERE business_id = ?", [businessId]);
+    await t.execute("DELETE FROM businesses WHERE id = ?", [businessId]);
+  });
+
+  if (biz.logo) removeUpload(biz.logo);
+  for (const p of products) for (const img of parseImages(p.images)) removeUpload(img);
+  for (const o of orders) if (o.payment_slip) removeUpload(o.payment_slip);
+  for (const r of reqs) if (r.slip) removeUpload(r.slip);
+
+  revalidatePath("/admin");
+  revalidatePath("/", "layout");
 }

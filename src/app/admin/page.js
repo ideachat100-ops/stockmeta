@@ -1,4 +1,5 @@
-import { ShieldCheck, LogOut, Check, X, Clock, AlertTriangle, ExternalLink, Receipt, Users } from "lucide-react";
+import { ShieldCheck, LogOut, Check, X, Clock, AlertTriangle, ExternalLink, Receipt, Users, Trash2 } from "lucide-react";
+import ConfirmButton from "@/components/ConfirmButton";
 import { requireAdmin } from "@/lib/auth";
 import { queryAll } from "@/lib/db";
 import { getPlatformSettings, getSubscriptionInfo, syncSubscriptionExpiry, ADMIN_EMAIL } from "@/lib/subscription";
@@ -11,6 +12,7 @@ import {
   rejectSubscriptionAction,
   grantBusinessMonthsAction,
   cancelBusinessSubscriptionAction,
+  deleteBusinessAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -224,9 +226,18 @@ export default async function AdminPage() {
                           {b.sub.active && (
                             <form action={cancelBusinessSubscriptionAction}>
                               <input type="hidden" name="businessId" value={b.id} />
-                              <button type="submit" className="btn btn-outline btn-sm text-rose-600">Cancel</button>
+                              <button type="submit" className="btn btn-outline btn-sm text-amber-700">Cancel</button>
                             </form>
                           )}
+                          <form action={deleteBusinessAction}>
+                            <input type="hidden" name="businessId" value={b.id} />
+                            <ConfirmButton
+                              message={`Are you sure you want to permanently delete "${b.name}" (${b.email})? All its products, orders, and data will be removed.`}
+                              className="btn btn-danger btn-sm"
+                            >
+                              <Trash2 size={13} /> Delete
+                            </ConfirmButton>
+                          </form>
                         </div>
                       </td>
                     </tr>
