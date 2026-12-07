@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { queryOne, execute } from "@/lib/db";
 import { createSession, destroySession } from "@/lib/auth";
 import { slugify, RESERVED_SLUGS } from "@/lib/utils";
-import { ADMIN_EMAIL } from "@/lib/subscription";
 
 async function uniqueSlug(base) {
   let slug = slugify(base) || "store";
@@ -26,7 +25,6 @@ export async function registerAction(_prev, formData) {
 
   if (name.length < 2) return { error: "Please enter your business name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Please enter a valid email address." };
-  if (email === ADMIN_EMAIL) return { error: "This email is reserved for the platform admin (/admin)." };
   if (password.length < 8) return { error: "Password must be at least 8 characters." };
   if (await queryOne("SELECT 1 FROM businesses WHERE email = ?", [email])) {
     return { error: "An account with this email already exists." };

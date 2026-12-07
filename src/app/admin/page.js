@@ -30,10 +30,7 @@ export default async function AdminPage() {
   const admin = await requireAdmin();
   const settings = await getPlatformSettings();
 
-  const rawBusinesses = await queryAll(
-    "SELECT * FROM businesses WHERE LOWER(email) != ? ORDER BY id DESC",
-    [ADMIN_EMAIL]
-  );
+  const rawBusinesses = await queryAll("SELECT * FROM businesses ORDER BY id DESC");
   const businesses = await Promise.all(
     rawBusinesses.map(async (b) => {
       const synced = await syncSubscriptionExpiry(b);

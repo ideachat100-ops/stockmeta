@@ -26,9 +26,6 @@ export async function syncSubscriptionExpiry(business) {
 
 export function getSubscriptionInfo(business) {
   if (!business) return { active: false, status: "NONE", expiresAt: null, daysLeft: 0, expiringSoon: false };
-  if (isAdmin(business)) {
-    return { active: true, status: "ACTIVE", expiresAt: null, daysLeft: 9999, expiringSoon: false };
-  }
   const status = business.subscription_status || "NONE";
   const expiresAt = business.subscription_expires_at || null;
   let daysLeft = 0;
