@@ -50,7 +50,7 @@ export function createOrder({ businessId, items, customer, paymentMethod, paymen
   if (merged.size === 0) throw new OrderError("Your cart is empty.");
 
   const getVariant = db.prepare(`
-    SELECT v.id, v.size, v.color, v.stock, p.id AS product_id, p.name, p.images, p.selling_price, p.cost_price
+    SELECT v.id, v.size, v.color, v.stock, p.id AS product_id, p.name, p.images, p.selling_price, p.cost_price, p.made_to_order
     FROM variants v JOIN products p ON p.id = v.product_id
     WHERE v.id = ? AND p.business_id = ? AND p.active = 1 AND p.deleted = 0`);
 
@@ -59,7 +59,7 @@ export function createOrder({ businessId, items, customer, paymentMethod, paymen
     const v = getVariant.get(vid, businessId);
     if (!v) throw new OrderError("One of the items is no longer available.");
     if (qty > 50) throw new OrderError("Maximum 50 pieces per item.");
-    if (v.stock < qty) {
+    if (!v.made_to_order && v.stock < qty) {
       throw new OrderError(
         v.stock <= 0
           ? `${v.name} (${v.size} / ${v.color}) is out of stock.`
@@ -114,25 +114,40 @@ export function changeOrderStatus(businessId, orderId, newStatus, note = "") {
     const items = db.prepare("SELECT * FROM order_items WHERE order_id = ?").all(orderId);
     let stockDeducted = order.stock_deducted;
 
-    // 1) Deduct stock when the order becomes confirmed
+    // 1) Deduct stock when the order becomes confirmed (skip made_to_order products)
     if (REVENUE_STATUSES.includes(newStatus) && !stockDeducted) {
-      const getStock = db.prepare("SELECT stock FROM variants WHERE id = ?");
+      const getStock = db.prepare(
+        "SELECT v.stock, p.made_to_order FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?"
+      );
       const problems = [];
       for (const it of items) {
         const v = getStock.get(it.variant_id);
         if (!v) problems.push(`${it.product_name} (${it.size}/${it.color}) no longer exists`);
-        else if (v.stock < it.qty) problems.push(`${it.product_name} (${it.size}/${it.color}): only ${v.stock} in stock, needs ${it.qty}`);
+        else if (!v.made_to_order && v.stock < it.qty) {
+          problems.push(`${it.product_name} (${it.size}/${it.color}): only ${v.stock} in stock, needs ${it.qty}`);
+        }
       }
       if (problems.length) throw new OrderError("Not enough stock – " + problems.join("; "));
       const dec = db.prepare("UPDATE variants SET stock = stock - ? WHERE id = ?");
-      for (const it of items) dec.run(it.qty, it.variant_id);
+      for (const it of items) {
+        const v = getStock.get(it.variant_id);
+        if (v && !v.made_to_order) dec.run(it.qty, it.variant_id);
+      }
       stockDeducted = 1;
     }
 
-    // 2) Restock when cancelled or returned
+    // 2) Restock when cancelled or returned (skip made_to_order products)
     if ((newStatus === "CANCELLED" || newStatus === "RETURNED") && stockDeducted) {
+      const getMto = db.prepare(
+        "SELECT p.made_to_order FROM variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?"
+      );
       const inc = db.prepare("UPDATE variants SET stock = stock + ? WHERE id = ?");
-      for (const it of items) if (it.variant_id) inc.run(it.qty, it.variant_id);
+      for (const it of items) {
+        if (it.variant_id) {
+          const v = getMto.get(it.variant_id);
+          if (v && !v.made_to_order) inc.run(it.qty, it.variant_id);
+        }
+      }
       stockDeducted = 0;
     }
 

@@ -13,7 +13,8 @@ export default function ProductPicker({ product, variants, images }) {
   const colors = [...new Map(variants.map((v) => [v.color, { name: v.color, hex: v.color_hex }])).values()];
   const sizes = [...new Set(variants.map((v) => v.size))].sort((a, b) => sizeIndex(a) - sizeIndex(b) || a.localeCompare(b));
 
-  const firstAvail = variants.find((v) => v.stock > 0) || variants[0];
+  const isMto = !!product.made_to_order;
+  const firstAvail = (isMto ? variants[0] : variants.find((v) => v.stock > 0)) || variants[0];
   const [selectedColor, setSelectedColor] = useState(firstAvail?.color || colors[0]?.name || "");
   const [selectedSize, setSelectedSize] = useState(firstAvail?.size || sizes[0] || "");
   const [qty, setQty] = useState(1);
@@ -21,11 +22,11 @@ export default function ProductPicker({ product, variants, images }) {
   const [added, setAdded] = useState(false);
 
   const current = variants.find((v) => v.color === selectedColor && v.size === selectedSize);
-  const stock = current ? current.stock : 0;
-  const totalStock = variants.reduce((s, v) => s + v.stock, 0);
+  const stock = current ? (isMto ? 50 : current.stock) : 0;
+  const totalStock = isMto ? 50 : variants.reduce((s, v) => s + v.stock, 0);
 
   const handleAdd = () => {
-    if (!current || current.stock <= 0) return;
+    if (!current || stock <= 0) return;
     addItem({
       productId: product.id,
       variantId: current.id,
@@ -34,8 +35,8 @@ export default function ProductPicker({ product, variants, images }) {
       size: current.size,
       color: current.color,
       price: product.selling_price,
-      qty: Math.min(qty, current.stock),
-      maxStock: current.stock,
+      qty: Math.min(qty, stock),
+      maxStock: stock,
     });
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
@@ -90,7 +91,7 @@ export default function ProductPicker({ product, variants, images }) {
           </p>
           <div className="flex flex-wrap gap-2">
             {colors.map((c) => {
-              const hasStock = variants.some((v) => v.color === c.name && v.stock > 0);
+              const hasStock = isMto || variants.some((v) => v.color === c.name && v.stock > 0);
               const active = selectedColor === c.name;
               return (
                 <button
@@ -120,7 +121,7 @@ export default function ProductPicker({ product, variants, images }) {
           <div className="flex flex-wrap gap-2">
             {sizes.map((s) => {
               const v = variants.find((x) => x.color === selectedColor && x.size === s);
-              const out = !v || v.stock <= 0;
+              const out = !v || (!isMto && v.stock <= 0);
               const active = selectedSize === s;
               return (
                 <button
@@ -147,7 +148,9 @@ export default function ProductPicker({ product, variants, images }) {
 
         {/* Stock & Quantity */}
         <div className="space-y-3">
-          {stock > 0 ? (
+          {isMto && current ? (
+            <p className="text-sm font-medium text-indigo-700">Available — Printed / made to order</p>
+          ) : stock > 0 ? (
             <p className="text-sm font-medium text-emerald-700">
               {stock <= 5 ? `Only ${stock} left in stock!` : `In stock (${stock} available)`}
             </p>

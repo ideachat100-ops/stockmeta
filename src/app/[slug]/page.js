@@ -27,7 +27,7 @@ export default async function StorefrontPage({ params }) {
     const pv = variants.filter((v) => v.product_id === p.id);
     const totalStock = pv.reduce((s, v) => s + v.stock, 0);
     const colors = [...new Map(pv.map((v) => [v.color, v.color_hex])).entries()];
-    const sizes = [...new Set(pv.filter((v) => v.stock > 0).map((v) => v.size))];
+    const sizes = [...new Set(pv.filter((v) => p.made_to_order || v.stock > 0).map((v) => v.size))];
     return { ...p, image: parseImages(p.images)[0], totalStock, colors, sizes };
   });
 
@@ -50,7 +50,7 @@ export default async function StorefrontPage({ params }) {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
         {list.map((p) => {
-          const out = p.totalStock <= 0;
+          const out = !p.made_to_order && p.totalStock <= 0;
           return (
             <Link key={p.id} href={`/${business.slug}/p/${p.id}`} className="card group overflow-hidden transition hover:shadow-md">
               <div className="relative aspect-square overflow-hidden bg-slate-100">

@@ -36,6 +36,7 @@ async function readProductForm(formData) {
   const selling = Number(formData.get("selling_price"));
   const cost = Number(formData.get("cost_price"));
   const active = formData.get("active") ? 1 : 0;
+  const madeToOrder = formData.get("made_to_order") ? 1 : 0;
   const variants = parseVariants(formData.get("variants"));
 
   if (name.length < 2) return { error: "Please enter a design name." };
@@ -54,7 +55,7 @@ async function readProductForm(formData) {
     return { error: e.message };
   }
   const keep = formData.getAll("keepImages").map(String);
-  return { data: { name, description, selling, cost, active, variants, newImages, keep } };
+  return { data: { name, description, selling, cost, active, madeToOrder, variants, newImages, keep } };
 }
 
 export async function createProduct(_prev, formData) {
@@ -68,9 +69,9 @@ export async function createProduct(_prev, formData) {
   const id = tx(() => {
     const res = db
       .prepare(
-        "INSERT INTO products (business_id, name, description, images, selling_price, cost_price, active) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO products (business_id, name, description, images, selling_price, cost_price, made_to_order, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
       )
-      .run(business.id, data.name, data.description, JSON.stringify(data.newImages), data.selling, data.cost, data.active);
+      .run(business.id, data.name, data.description, JSON.stringify(data.newImages), data.selling, data.cost, data.madeToOrder, data.active);
     const pid = Number(res.lastInsertRowid);
     const ins = db.prepare("INSERT INTO variants (product_id, size, color, color_hex, stock) VALUES (?, ?, ?, ?, ?)");
     for (const v of data.variants) ins.run(pid, v.size, v.color, v.color_hex, v.stock);
@@ -94,8 +95,8 @@ export async function updateProduct(productId, _prev, formData) {
 
   tx(() => {
     db.prepare(
-      "UPDATE products SET name = ?, description = ?, images = ?, selling_price = ?, cost_price = ?, active = ? WHERE id = ?"
-    ).run(data.name, data.description, JSON.stringify(images), data.selling, data.cost, data.active, productId);
+      "UPDATE products SET name = ?, description = ?, images = ?, selling_price = ?, cost_price = ?, made_to_order = ?, active = ? WHERE id = ?"
+    ).run(data.name, data.description, JSON.stringify(images), data.selling, data.cost, data.madeToOrder, data.active, productId);
 
     const existing = db.prepare("SELECT id, size, color FROM variants WHERE product_id = ?").all(productId);
     const byKey = new Map(existing.map((v) => [`${v.size}|${v.color.toLowerCase()}`, v]));

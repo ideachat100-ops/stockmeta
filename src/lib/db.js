@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS products (
   images TEXT NOT NULL DEFAULT '[]',
   selling_price REAL NOT NULL DEFAULT 0,
   cost_price REAL NOT NULL DEFAULT 0,
+  made_to_order INTEGER NOT NULL DEFAULT 0,
   active INTEGER NOT NULL DEFAULT 1,
   deleted INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -144,6 +145,8 @@ function open() {
   if (!cols.has("subscription_status")) db.exec("ALTER TABLE businesses ADD COLUMN subscription_status TEXT NOT NULL DEFAULT 'NONE';");
   if (!cols.has("subscription_expires_at")) db.exec("ALTER TABLE businesses ADD COLUMN subscription_expires_at TEXT;");
   if (!cols.has("subscription_months")) db.exec("ALTER TABLE businesses ADD COLUMN subscription_months INTEGER NOT NULL DEFAULT 0;");
+  const pCols = new Set(db.prepare("PRAGMA table_info(products)").all().map((c) => c.name));
+  if (!pCols.has("made_to_order")) db.exec("ALTER TABLE products ADD COLUMN made_to_order INTEGER NOT NULL DEFAULT 0;");
   return db;
 }
 

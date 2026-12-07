@@ -59,7 +59,7 @@ export default async function DashboardPage({ searchParams }) {
       .prepare(
         `SELECT v.id, v.size, v.color, v.color_hex, v.stock, p.id AS product_id, p.name
          FROM variants v JOIN products p ON p.id = v.product_id
-         WHERE p.business_id = ? AND p.deleted = 0 AND v.stock < ?
+         WHERE p.business_id = ? AND p.deleted = 0 AND p.made_to_order = 0 AND v.stock < ?
          ORDER BY v.stock ASC, p.name LIMIT 30`
       )
       .all(bid, LOW_STOCK_THRESHOLD)

@@ -34,11 +34,11 @@ export default async function ProductsPage({ searchParams }) {
       .filter((v) => v.product_id === p.id)
       .sort((a, b) => a.color.localeCompare(b.color) || sizeIndex(a.size) - sizeIndex(b.size));
     const total = variants.reduce((s, v) => s + v.stock, 0);
-    const low = variants.filter((v) => v.stock < LOW_STOCK_THRESHOLD).length;
+    const low = p.made_to_order ? 0 : variants.filter((v) => v.stock < LOW_STOCK_THRESHOLD).length;
     return { ...p, image: parseImages(p.images)[0], variants, total, low };
   });
-  if (filter === "low") list = list.filter((p) => p.low > 0);
-  if (filter === "out") list = list.filter((p) => p.total === 0);
+  if (filter === "low") list = list.filter((p) => !p.made_to_order && p.low > 0);
+  if (filter === "out") list = list.filter((p) => !p.made_to_order && p.total === 0);
   if (filter === "hidden") list = list.filter((p) => !p.active);
 
   const tabs = [
@@ -95,11 +95,17 @@ export default async function ProductsPage({ searchParams }) {
                   <p className="mt-1 text-sm"><b>{formatMoney(p.selling_price)}</b> <span className="text-xs text-slate-400">cost {formatMoney(p.cost_price)}</span></p>
                   <p className="text-xs text-emerald-700">Profit {formatMoney(p.selling_price - p.cost_price)} / pc</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span className={`badge ${p.total === 0 ? "bg-rose-100 text-rose-700 ring-rose-200" : "bg-slate-100 text-slate-700 ring-slate-200"}`}>
-                      {p.total === 0 ? "Out of stock" : `${p.total} pcs`}
-                    </span>
-                    {p.low > 0 && p.total > 0 && (
-                      <span className="badge bg-amber-100 text-amber-800 ring-amber-200"><AlertTriangle size={11} /> {p.low} low</span>
+                    {p.made_to_order ? (
+                      <span className="badge bg-indigo-50 text-indigo-700 ring-indigo-200">Print on Demand</span>
+                    ) : (
+                      <>
+                        <span className={`badge ${p.total === 0 ? "bg-rose-100 text-rose-700 ring-rose-200" : "bg-slate-100 text-slate-700 ring-slate-200"}`}>
+                          {p.total === 0 ? "Out of stock" : `${p.total} pcs`}
+                        </span>
+                        {p.low > 0 && p.total > 0 && (
+                          <span className="badge bg-amber-100 text-amber-800 ring-amber-200"><AlertTriangle size={11} /> {p.low} low</span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

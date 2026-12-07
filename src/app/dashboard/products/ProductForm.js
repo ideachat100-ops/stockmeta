@@ -41,6 +41,7 @@ export default function ProductForm({ action, product, variants = [] }) {
   const [cost, setCost] = useState(product?.cost_price ?? "");
   const [keepImages, setKeepImages] = useState(product?.imagesList || []);
   const [previews, setPreviews] = useState([]);
+  const [madeToOrder, setMadeToOrder] = useState(!!product?.made_to_order);
 
   const allSizes = sortSizes([...new Set([...DEFAULT_SIZES, ...sizes])]);
 
@@ -137,8 +138,26 @@ export default function ProductForm({ action, product, variants = [] }) {
         <section className="card space-y-5 p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Sizes, colours & stock</h2>
-            <span className="text-sm text-slate-500">{totalUnits} pcs total</span>
+            <span className="text-sm text-slate-500">
+              {madeToOrder ? "Made to Order (Unlimited)" : `${totalUnits} pcs total`}
+            </span>
           </div>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
+            <input
+              type="checkbox"
+              name="made_to_order"
+              checked={madeToOrder}
+              onChange={(e) => setMadeToOrder(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded accent-indigo-600"
+            />
+            <div className="text-sm">
+              <p className="font-semibold text-indigo-950">Customize / Print on Demand (ඕනෑම වේලාවක සාදා දිය හැක)</p>
+              <p className="text-xs text-indigo-800/80">
+                Tick this if you print/make this design on order. It will always stay in stock for all selected sizes & colours.
+              </p>
+            </div>
+          </label>
 
           <div>
             <p className="label">Sizes</p>
@@ -187,6 +206,11 @@ export default function ProductForm({ action, product, variants = [] }) {
           </div>
 
           {sizes.length > 0 && colors.some((c) => c.name.trim()) && (
+            madeToOrder ? (
+              <div className="rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 p-4 text-center text-sm text-indigo-900">
+                Stock quantity is unlimited because <b>Customize / Print on Demand</b> is enabled. Customers can order any selected size & colour anytime.
+              </div>
+            ) : (
             <div>
               <p className="label">Stock quantity per variant</p>
               <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -222,6 +246,7 @@ export default function ProductForm({ action, product, variants = [] }) {
               </div>
               <p className="mt-2 text-xs text-slate-400">Red = out of stock, amber = low stock (below {LOW_STOCK_THRESHOLD}).</p>
             </div>
+            )
           )}
         </section>
       </div>
