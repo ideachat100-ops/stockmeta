@@ -126,21 +126,27 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_history_order ON order_history(order_id)`,
 ];
 
-function createDbClient() {
-  const url = process.env.TURSO_DATABASE_URL || `file:${path.join(DATA_DIR, "app.db")}`;
+const g = globalThis;
+
+function getDbDir() {
+  return process.env.VERCEL ? "/tmp/stockmate-data" : DATA_DIR;
+}
+
+function getClient() {
+  if (g.__stockLibsql) return g.__stockLibsql;
+  const url = process.env.TURSO_DATABASE_URL || `file:${path.join(getDbDir(), "app.db")}`;
   if (url.startsWith("file:")) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.mkdirSync(getDbDir(), { recursive: true });
   }
-  return createClient({
+  g.__stockLibsql = createClient({
     url,
     authToken: process.env.TURSO_AUTH_TOKEN || undefined,
   });
+  return g.__stockLibsql;
 }
 
-const g = globalThis;
-const client = g.__stockLibsql || (g.__stockLibsql = createDbClient());
-
 async function initSchema() {
+  const client = getClient();
   if (!process.env.TURSO_DATABASE_URL) {
     await client.execute("PRAGMA journal_mode = WAL");
     await client.execute("PRAGMA busy_timeout = 5000");
@@ -191,23 +197,23 @@ function wrapRunner(runner) {
 
 export async function queryOne(sql, args = []) {
   await ready();
-  return wrapRunner(client).queryOne(sql, args);
+  return wrapRunner(getClient()).queryOne(sql, args);
 }
 
 export async function queryAll(sql, args = []) {
   await ready();
-  return wrapRunner(client).queryAll(sql, args);
+  return wrapRunner(getClient()).queryAll(sql, args);
 }
 
 export async function execute(sql, args = []) {
   await ready();
-  return wrapRunner(client).execute(sql, args);
+  return wrapRunner(getClient()).execute(sql, args);
 }
 
 /** Run async fn(t) inside a SQLite/Turso write transaction */
 export async function tx(fn) {
   await ready();
-  const t = await client.transaction("write");
+  const t = await getClient().transaction("write");
   try {
     const result = await fn(wrapRunner(t));
     await t.commit();
