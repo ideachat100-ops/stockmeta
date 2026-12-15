@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { registerAction } from "../actions";
 import SubmitButton from "@/components/SubmitButton";
+import { CATEGORIES } from "@/lib/categories";
 
 export default function RegisterPage() {
   const [state, action] = useActionState(registerAction, null);
@@ -15,6 +16,15 @@ export default function RegisterPage() {
         <div>
           <label className="label" htmlFor="name">Business / brand name</label>
           <input className="input" id="name" name="name" placeholder="e.g. Lanka Tees" required />
+        </div>
+        <div>
+          <label className="label" htmlFor="category">Business category</label>
+          <select className="input" id="category" name="category" defaultValue="">
+            <option value="">Choose later after login</option>
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>{c.name} ({c.si})</option>
+            ))}
+          </select>
         </div>
         <div>
           <label className="label" htmlFor="phone">Phone / WhatsApp</label>

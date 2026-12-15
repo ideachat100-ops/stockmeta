@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { queryOne, execute } from "@/lib/db";
 import { createSession, destroySession } from "@/lib/auth";
 import { slugify, RESERVED_SLUGS } from "@/lib/utils";
+import { CATEGORY_MAP } from "@/lib/categories";
 
 async function uniqueSlug(base) {
   let slug = slugify(base) || "store";
@@ -22,6 +23,8 @@ export async function registerAction(_prev, formData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const phone = String(formData.get("phone") || "").trim();
+  const rawCat = String(formData.get("category") || "").trim();
+  const category = CATEGORY_MAP[rawCat] ? rawCat : "";
 
   if (name.length < 2) return { error: "Please enter your business name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Please enter a valid email address." };
@@ -33,8 +36,8 @@ export async function registerAction(_prev, formData) {
   const hash = await bcrypt.hash(password, 10);
   const slug = await uniqueSlug(name);
   const res = await execute(
-    "INSERT INTO businesses (email, password_hash, name, slug, phone, whatsapp) VALUES (?, ?, ?, ?, ?, ?)",
-    [email, hash, name, slug, phone, phone]
+    "INSERT INTO businesses (email, password_hash, name, slug, category, phone, whatsapp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [email, hash, name, slug, category, phone, phone]
   );
   await createSession(res.lastInsertRowid);
   redirect("/dashboard?welcome=1");

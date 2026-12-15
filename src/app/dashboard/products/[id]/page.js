@@ -32,7 +32,7 @@ export default async function EditProductPage({ params }) {
           </ConfirmButton>
         </form>
       </div>
-      <ProductForm action={updateProduct.bind(null, product.id)} product={product} variants={variants} />
+      <ProductForm action={updateProduct.bind(null, product.id)} product={product} variants={variants} categoryId={business.category} />
     </div>
   );
 }

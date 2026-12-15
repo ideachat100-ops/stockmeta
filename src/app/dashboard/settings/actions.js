@@ -6,6 +6,7 @@ import { queryOne, execute } from "@/lib/db";
 import { requireBusiness } from "@/lib/auth";
 import { saveUpload, removeUpload } from "@/lib/uploads";
 import { slugify, RESERVED_SLUGS } from "@/lib/utils";
+import { CATEGORY_MAP } from "@/lib/categories";
 
 const str = (fd, k, max = 300) => String(fd.get(k) || "").trim().slice(0, max);
 
@@ -13,6 +14,8 @@ export async function saveProfile(_prev, formData) {
   const business = await requireBusiness();
   const name = str(formData, "name", 80);
   const slug = slugify(str(formData, "slug", 60));
+  const rawCat = str(formData, "category", 40);
+  const category = CATEGORY_MAP[rawCat] ? rawCat : business.category || "clothing";
   const fee = Number(formData.get("delivery_fee"));
 
   if (name.length < 2) return { error: "Business name is required." };
@@ -39,10 +42,10 @@ export async function saveProfile(_prev, formData) {
   }
 
   await execute(
-    `UPDATE businesses SET name = ?, slug = ?, tagline = ?, logo = ?, address = ?, phone = ?, whatsapp = ?,
+    `UPDATE businesses SET name = ?, slug = ?, category = ?, tagline = ?, logo = ?, address = ?, phone = ?, whatsapp = ?,
       bank_name = ?, bank_branch = ?, bank_account_name = ?, bank_account_no = ?, delivery_fee = ? WHERE id = ?`,
     [
-      name, slug, str(formData, "tagline", 140), logo, str(formData, "address", 400), str(formData, "phone", 30),
+      name, slug, category, str(formData, "tagline", 140), logo, str(formData, "address", 400), str(formData, "phone", 30),
       str(formData, "whatsapp", 30), str(formData, "bank_name", 80), str(formData, "bank_branch", 80),
       str(formData, "bank_account_name", 80), str(formData, "bank_account_no", 40), fee, business.id,
     ]

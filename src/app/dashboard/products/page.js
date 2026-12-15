@@ -3,6 +3,7 @@ import { Plus, Pencil, Eye, EyeOff, Shirt, AlertTriangle, Minus } from "lucide-r
 import { requireBusiness } from "@/lib/auth";
 import { queryAll } from "@/lib/db";
 import { formatMoney, fileUrl, parseImages, LOW_STOCK_THRESHOLD, DEFAULT_SIZES } from "@/lib/utils";
+import { getCategory } from "@/lib/categories";
 import { toggleProduct, adjustStock } from "./actions";
 
 export const metadata = { title: "Products & Stock" };
@@ -11,6 +12,7 @@ const sizeIndex = (s) => (DEFAULT_SIZES.indexOf(s) === -1 ? 99 : DEFAULT_SIZES.i
 
 export default async function ProductsPage({ searchParams }) {
   const business = await requireBusiness();
+  const cat = getCategory(business.category);
   const sp = await searchParams;
   const q = String(sp?.q || "").trim();
   const filter = sp?.filter || "all";
@@ -90,7 +92,7 @@ export default async function ProductsPage({ searchParams }) {
                   <p className="text-xs text-emerald-700">Profit {formatMoney(p.selling_price - p.cost_price)} / pc</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {p.made_to_order ? (
-                      <span className="badge bg-indigo-50 text-indigo-700 ring-indigo-200">Print on Demand</span>
+                      <span className="badge bg-indigo-50 text-indigo-700 ring-indigo-200">{cat.madeToOrderBadge}</span>
                     ) : (
                       <>
                         <span className={`badge ${p.total === 0 ? "bg-rose-100 text-rose-700 ring-rose-200" : "bg-slate-100 text-slate-700 ring-slate-200"}`}>

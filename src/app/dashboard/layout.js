@@ -7,6 +7,7 @@ import { getSubscriptionInfo } from "@/lib/subscription";
 import { logoutAction } from "../(auth)/actions";
 import { SideNav, BottomNav } from "./DashNav";
 import StoreLink from "@/components/StoreLink";
+import CategoryOnboarding from "./CategoryOnboarding";
 
 export const dynamic = "force-dynamic";
 
@@ -98,7 +99,11 @@ export default async function DashboardLayout({ children }) {
             <Link href="/dashboard/subscription" className="text-xs font-semibold underline">Details</Link>
           </div>
         )}
-        {children}
+        {!business.category ? (
+          <CategoryOnboarding businessName={business.name} />
+        ) : (
+          children
+        )}
       </main>
       <BottomNav pendingCount={pendingCount} />
     </div>

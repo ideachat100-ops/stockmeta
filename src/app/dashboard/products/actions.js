@@ -18,10 +18,10 @@ function parseVariants(raw) {
   const seen = new Set();
   const out = [];
   for (const v of list) {
-    const size = String(v.size || "").trim().toUpperCase().slice(0, 10);
-    const color = String(v.color || "").trim().slice(0, 30);
+    const size = String(v.size || "").trim().slice(0, 40);
+    const color = String(v.color || "").trim().slice(0, 40);
     if (!size || !color) continue;
-    const key = `${size}|${color.toLowerCase()}`;
+    const key = `${size.toLowerCase()}|${color.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const hex = /^#[0-9a-f]{6}$/i.test(v.color_hex) ? v.color_hex : "#111827";

@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { Upload, Shirt } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import { fileUrl, slugify } from "@/lib/utils";
+import { CATEGORIES } from "@/lib/categories";
 
 function Field({ label, name, hint, ...props }) {
   return (
@@ -48,7 +49,16 @@ export default function SettingsForm({ business, action, passwordAction }) {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Business name" name="name" defaultValue={business.name} required />
-            <Field label="Tagline (optional)" name="tagline" defaultValue={business.tagline} placeholder="Premium printed tees" />
+            <Field label="Tagline (optional)" name="tagline" defaultValue={business.tagline} placeholder="Premium quality products" />
+          </div>
+          <div>
+            <label className="label" htmlFor="category">Business category</label>
+            <select id="category" name="category" defaultValue={business.category || "clothing"} className="input">
+              {CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} ({c.si})</option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-slate-400">Product variant options & storefront labels adapt to your selected category.</p>
           </div>
           <div>
             <label className="label" htmlFor="slug">Public store link</label>

@@ -7,7 +7,7 @@ import ProductPicker from "./ProductPicker";
 
 export default async function StoreProductPage({ params }) {
   const { slug, id } = await params;
-  const business = await queryOne("SELECT id, name, slug FROM businesses WHERE slug = ?", [slug]);
+  const business = await queryOne("SELECT id, name, slug, category FROM businesses WHERE slug = ?", [slug]);
   if (!business) notFound();
 
   const product = await queryOne(
@@ -24,7 +24,7 @@ export default async function StoreProductPage({ params }) {
       <Link href={`/${business.slug}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
         <ArrowLeft size={16} /> Back to {business.name}
       </Link>
-      <ProductPicker product={product} variants={variants} images={images} />
+      <ProductPicker product={product} variants={variants} images={images} categoryId={business.category} />
     </div>
   );
 }

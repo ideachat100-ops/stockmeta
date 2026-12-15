@@ -1,0 +1,36 @@
+// Category 1: Clothing & T-Shirts
+const clothing = {
+  id: "clothing",
+  name: "Clothing & T-Shirts",
+  si: "ඇඳුම් සහ T-Shirts",
+  description: "T-shirts, sarees, abayas, sportswear & apparel",
+  icon: "Shirt",
+  option1Label: "Sizes",
+  option1Singular: "Size",
+  option1Placeholder: "Custom size",
+  option1Presets: ["XS", "S", "M", "L", "XL", "XXL", "3XL"],
+  option1Default: ["S", "M", "L", "XL"],
+  option2Label: "Colours",
+  option2Singular: "Colour",
+  option2Placeholder: "Colour name",
+  option2Presets: [
+    { name: "Black", hex: "#111827" },
+    { name: "White", hex: "#ffffff" },
+    { name: "Navy", hex: "#1e3a8a" },
+    { name: "Grey", hex: "#9ca3af" },
+    { name: "Maroon", hex: "#7f1d1d" },
+    { name: "Olive", hex: "#4d5d2a" },
+    { name: "Red", hex: "#dc2626" },
+    { name: "Beige", hex: "#e7d8b9" },
+  ],
+  option2Default: [{ name: "Black", hex: "#111827" }],
+  productNamePlaceholder: "e.g. Ceylon Tea Vintage Tee",
+  descriptionPlaceholder: "Fabric (e.g. 220gsm Cotton), fit, print type, care instructions…",
+  madeToOrderLabel: "Customize / Print on Demand (ඕනෑම වේලාවක සාදා දිය හැක)",
+  madeToOrderHint: "Tick this if you print/make this design on order. It will always stay in stock.",
+  madeToOrderBadge: "Print on Demand",
+  madeToOrderDefault: false,
+  storefrontHeading: "All Designs",
+};
+
+export default clothing;

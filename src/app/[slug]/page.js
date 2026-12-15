@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Shirt } from "lucide-react";
 import { queryOne, queryAll } from "@/lib/db";
 import { formatMoney, fileUrl, parseImages } from "@/lib/utils";
+import { getCategory } from "@/lib/categories";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -11,7 +12,8 @@ export async function generateMetadata({ params }) {
 
 export default async function StorefrontPage({ params }) {
   const { slug } = await params;
-  const business = await queryOne("SELECT id, name, slug, delivery_fee FROM businesses WHERE slug = ?", [slug]);
+  const business = await queryOne("SELECT id, name, slug, category, delivery_fee FROM businesses WHERE slug = ?", [slug]);
+  const cat = getCategory(business.category);
   const products = await queryAll(
     "SELECT * FROM products WHERE business_id = ? AND active = 1 AND deleted = 0 ORDER BY id DESC",
     [business.id]
@@ -42,7 +44,7 @@ export default async function StorefrontPage({ params }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold sm:text-2xl">All Designs ({list.length})</h1>
+        <h1 className="text-xl font-bold sm:text-2xl">{cat.storefrontHeading} ({list.length})</h1>
         <p className="text-xs text-slate-500">Islandwide delivery: {formatMoney(business.delivery_fee)}</p>
       </div>
 

@@ -3,15 +3,22 @@
 import { useState } from "react";
 import { ShoppingBag, Plus, Minus, Check, AlertCircle } from "lucide-react";
 import { useCart } from "../../StoreContext";
-import { formatMoney, fileUrl, DEFAULT_SIZES } from "@/lib/utils";
+import { formatMoney, fileUrl } from "@/lib/utils";
+import { getCategory } from "@/lib/categories";
 
-const sizeIndex = (s) => (DEFAULT_SIZES.indexOf(s) === -1 ? 99 : DEFAULT_SIZES.indexOf(s));
+function sortOptions(list, presets) {
+  return [...list].sort((a, b) => {
+    const ia = presets.indexOf(a), ib = presets.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+  });
+}
 
-export default function ProductPicker({ product, variants, images }) {
+export default function ProductPicker({ product, variants, images, categoryId = "clothing" }) {
+  const cat = getCategory(categoryId);
   const { addItem } = useCart();
 
   const colors = [...new Map(variants.map((v) => [v.color, { name: v.color, hex: v.color_hex }])).values()];
-  const sizes = [...new Set(variants.map((v) => v.size))].sort((a, b) => sizeIndex(a) - sizeIndex(b) || a.localeCompare(b));
+  const sizes = sortOptions([...new Set(variants.map((v) => v.size))], cat.option1Presets);
 
   const isMto = !!product.made_to_order;
   const firstAvail = (isMto ? variants[0] : variants.find((v) => v.stock > 0)) || variants[0];
@@ -84,10 +91,10 @@ export default function ProductPicker({ product, variants, images }) {
           )}
         </div>
 
-        {/* Colour */}
+        {/* Option 2 (Colour / Flavour / Shade) */}
         <div>
           <p className="mb-2 text-sm font-medium text-slate-700">
-            Colour: <b>{selectedColor}</b>
+            {cat.option2Singular}: <b>{selectedColor}</b>
           </p>
           <div className="flex flex-wrap gap-2">
             {colors.map((c) => {
@@ -113,10 +120,10 @@ export default function ProductPicker({ product, variants, images }) {
           </div>
         </div>
 
-        {/* Size */}
+        {/* Option 1 (Size / Model / Weight / Volume) */}
         <div>
           <p className="mb-2 text-sm font-medium text-slate-700">
-            Size: <b>{selectedSize}</b>
+            {cat.option1Singular}: <b>{selectedSize}</b>
           </p>
           <div className="flex flex-wrap gap-2">
             {sizes.map((s) => {
@@ -149,7 +156,7 @@ export default function ProductPicker({ product, variants, images }) {
         {/* Stock & Quantity */}
         <div className="space-y-3">
           {isMto && current ? (
-            <p className="text-sm font-medium text-indigo-700">Available — Printed / made to order</p>
+            <p className="text-sm font-medium text-indigo-700">Available — {cat.madeToOrderBadge}</p>
           ) : stock > 0 ? (
             <p className="text-sm font-medium text-emerald-700">
               {stock <= 5 ? `Only ${stock} left in stock!` : `In stock (${stock} available)`}

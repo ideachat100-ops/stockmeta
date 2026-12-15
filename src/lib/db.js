@@ -12,6 +12,7 @@ const STATEMENTS = [
     password_hash TEXT NOT NULL,
     name TEXT NOT NULL,
     slug TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL DEFAULT '',
     tagline TEXT DEFAULT '',
     logo TEXT,
     address TEXT DEFAULT '',
@@ -164,6 +165,7 @@ async function initSchema() {
   }
   // Safe column migrations for existing databases
   const bCols = new Set((await client.execute("PRAGMA table_info(businesses)")).rows.map((c) => c.name));
+  if (!bCols.has("category")) await client.execute("ALTER TABLE businesses ADD COLUMN category TEXT NOT NULL DEFAULT ''");
   if (!bCols.has("subscription_status")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_status TEXT NOT NULL DEFAULT 'NONE'");
   if (!bCols.has("subscription_expires_at")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_expires_at TEXT");
   if (!bCols.has("subscription_months")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_months INTEGER NOT NULL DEFAULT 0");

@@ -3,33 +3,24 @@
 import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2, X, ImagePlus } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
-import { DEFAULT_SIZES, formatMoney, fileUrl, LOW_STOCK_THRESHOLD } from "@/lib/utils";
+import { formatMoney, fileUrl, LOW_STOCK_THRESHOLD } from "@/lib/utils";
+import { getCategory } from "@/lib/categories";
 
-const PRESET_COLORS = [
-  { name: "Black", hex: "#111827" },
-  { name: "White", hex: "#ffffff" },
-  { name: "Navy", hex: "#1e3a8a" },
-  { name: "Grey", hex: "#9ca3af" },
-  { name: "Maroon", hex: "#7f1d1d" },
-  { name: "Olive", hex: "#4d5d2a" },
-  { name: "Red", hex: "#dc2626" },
-  { name: "Beige", hex: "#e7d8b9" },
-];
-
-function sortSizes(list) {
+function sortOptions(list, presets) {
   return [...list].sort((a, b) => {
-    const ia = DEFAULT_SIZES.indexOf(a), ib = DEFAULT_SIZES.indexOf(b);
+    const ia = presets.indexOf(a), ib = presets.indexOf(b);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
   });
 }
 
-export default function ProductForm({ action, product, variants = [] }) {
+export default function ProductForm({ action, product, variants = [], categoryId = "clothing" }) {
+  const cat = getCategory(categoryId);
   const [state, formAction] = useActionState(action, null);
 
-  const initialSizes = variants.length ? sortSizes([...new Set(variants.map((v) => v.size))]) : ["S", "M", "L", "XL"];
+  const initialSizes = variants.length ? sortOptions([...new Set(variants.map((v) => v.size))], cat.option1Presets) : cat.option1Default;
   const initialColors = variants.length
     ? [...new Map(variants.map((v) => [v.color, { name: v.color, hex: v.color_hex || "#111827" }])).values()]
-    : [{ name: "Black", hex: "#111827" }];
+    : cat.option2Default;
   const initialStock = {};
   for (const v of variants) initialStock[`${v.size}|${v.color}`] = v.stock;
 
@@ -41,9 +32,9 @@ export default function ProductForm({ action, product, variants = [] }) {
   const [cost, setCost] = useState(product?.cost_price ?? "");
   const [keepImages, setKeepImages] = useState(product?.imagesList || []);
   const [previews, setPreviews] = useState([]);
-  const [madeToOrder, setMadeToOrder] = useState(!!product?.made_to_order);
+  const [madeToOrder, setMadeToOrder] = useState(product ? !!product.made_to_order : !!cat.madeToOrderDefault);
 
-  const allSizes = sortSizes([...new Set([...DEFAULT_SIZES, ...sizes])]);
+  const allSizes = sortOptions([...new Set([...cat.option1Presets, ...sizes])], cat.option1Presets);
 
   const variantsJson = useMemo(() => {
     const out = [];
@@ -58,10 +49,10 @@ export default function ProductForm({ action, product, variants = [] }) {
   const profit = Number(price || 0) - Number(cost || 0);
   const margin = Number(price) > 0 ? Math.round((profit / Number(price)) * 100) : 0;
 
-  const toggleSize = (s) => setSizes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : sortSizes([...cur, s])));
+  const toggleSize = (s) => setSizes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : sortOptions([...cur, s], cat.option1Presets)));
   const addCustomSize = () => {
-    const s = customSize.trim().toUpperCase();
-    if (s && !sizes.includes(s)) setSizes(sortSizes([...sizes, s]));
+    const s = customSize.trim();
+    if (s && !sizes.includes(s)) setSizes(sortOptions([...sizes, s], cat.option1Presets));
     setCustomSize("");
   };
   const renameColor = (i, name) => {
@@ -97,14 +88,17 @@ export default function ProductForm({ action, product, variants = [] }) {
 
       <div className="space-y-6 lg:col-span-2">
         <section className="card space-y-4 p-5">
-          <h2 className="font-semibold">Design details</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Product details</h2>
+            <span className="badge bg-slate-100 text-slate-600 ring-slate-200">{cat.name}</span>
+          </div>
           <div>
-            <label className="label" htmlFor="name">Design name</label>
-            <input className="input" id="name" name="name" defaultValue={product?.name} placeholder="e.g. Ceylon Tea Vintage Tee" required />
+            <label className="label" htmlFor="name">Product name</label>
+            <input className="input" id="name" name="name" defaultValue={product?.name} placeholder={cat.productNamePlaceholder} required />
           </div>
           <div>
             <label className="label" htmlFor="description">Description</label>
-            <textarea className="input min-h-28" id="description" name="description" defaultValue={product?.description} placeholder="Fabric, fit, print type, care instructions…" />
+            <textarea className="input min-h-28" id="description" name="description" defaultValue={product?.description} placeholder={cat.descriptionPlaceholder} />
           </div>
         </section>
 
@@ -137,9 +131,9 @@ export default function ProductForm({ action, product, variants = [] }) {
 
         <section className="card space-y-5 p-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Sizes, colours & stock</h2>
+            <h2 className="font-semibold">{cat.option1Label}, {cat.option2Label.toLowerCase()} & stock</h2>
             <span className="text-sm text-slate-500">
-              {madeToOrder ? "Made to Order (Unlimited)" : `${totalUnits} pcs total`}
+              {madeToOrder ? `${cat.madeToOrderBadge} (Unlimited)` : `${totalUnits} pcs total`}
             </span>
           </div>
 
@@ -152,15 +146,13 @@ export default function ProductForm({ action, product, variants = [] }) {
               className="mt-0.5 h-4 w-4 rounded accent-indigo-600"
             />
             <div className="text-sm">
-              <p className="font-semibold text-indigo-950">Customize / Print on Demand (ඕනෑම වේලාවක සාදා දිය හැක)</p>
-              <p className="text-xs text-indigo-800/80">
-                Tick this if you print/make this design on order. It will always stay in stock for all selected sizes & colours.
-              </p>
+              <p className="font-semibold text-indigo-950">{cat.madeToOrderLabel}</p>
+              <p className="text-xs text-indigo-800/80">{cat.madeToOrderHint}</p>
             </div>
           </label>
 
           <div>
-            <p className="label">Sizes</p>
+            <p className="label">{cat.option1Label}</p>
             <div className="flex flex-wrap gap-2">
               {allSizes.map((s) => (
                 <button key={s} type="button" onClick={() => toggleSize(s)}
@@ -171,7 +163,7 @@ export default function ProductForm({ action, product, variants = [] }) {
                 </button>
               ))}
               <div className="flex">
-                <input className="input w-24 rounded-r-none py-1.5" placeholder="Custom" value={customSize}
+                <input className="input w-32 rounded-r-none py-1.5" placeholder={cat.option1Placeholder} value={customSize}
                   onChange={(e) => setCustomSize(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomSize(); } }} />
                 <button type="button" onClick={addCustomSize} className="btn btn-outline rounded-l-none border-l-0 px-2 py-1.5"><Plus size={16} /></button>
@@ -180,27 +172,27 @@ export default function ProductForm({ action, product, variants = [] }) {
           </div>
 
           <div>
-            <p className="label">Colours</p>
+            <p className="label">{cat.option2Label}</p>
             <div className="space-y-2">
               {colors.map((c, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <input type="color" value={c.hex} onChange={(e) => { const n = [...colors]; n[i] = { ...n[i], hex: e.target.value }; setColors(n); }}
                     className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-1" />
-                  <input className="input" value={c.name} placeholder="Colour name" onChange={(e) => renameColor(i, e.target.value)} />
+                  <input className="input" value={c.name} placeholder={cat.option2Placeholder} onChange={(e) => renameColor(i, e.target.value)} />
                   <button type="button" disabled={colors.length === 1} onClick={() => setColors(colors.filter((_, j) => j !== i))}
-                    className="btn btn-outline px-2.5" title="Remove colour"><Trash2 size={16} /></button>
+                    className="btn btn-outline px-2.5" title="Remove"><Trash2 size={16} /></button>
                 </div>
               ))}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {PRESET_COLORS.filter((p) => !colors.some((c) => c.name.toLowerCase() === p.name.toLowerCase())).map((p) => (
+              {cat.option2Presets.filter((p) => !colors.some((c) => c.name.toLowerCase() === p.name.toLowerCase())).map((p) => (
                 <button key={p.name} type="button" onClick={() => addColor(p)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs hover:bg-slate-50">
                   <span className="h-3 w-3 rounded-full ring-1 ring-black/15" style={{ background: p.hex }} /> {p.name}
                 </button>
               ))}
               <button type="button" onClick={() => addColor()} className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-xs text-slate-600">
-                <Plus size={12} /> Custom colour
+                <Plus size={12} /> Custom {cat.option2Singular.toLowerCase()}
               </button>
             </div>
           </div>
@@ -208,7 +200,7 @@ export default function ProductForm({ action, product, variants = [] }) {
           {sizes.length > 0 && colors.some((c) => c.name.trim()) && (
             madeToOrder ? (
               <div className="rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 p-4 text-center text-sm text-indigo-900">
-                Stock quantity is unlimited because <b>Customize / Print on Demand</b> is enabled. Customers can order any selected size & colour anytime.
+                Stock quantity is unlimited because <b>{cat.madeToOrderBadge}</b> is enabled. Customers can order any selected {cat.option1Singular.toLowerCase()} & {cat.option2Singular.toLowerCase()} anytime.
               </div>
             ) : (
             <div>
@@ -217,7 +209,7 @@ export default function ProductForm({ action, product, variants = [] }) {
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-xs text-slate-500">
                     <tr>
-                      <th className="px-3 py-2 text-left font-medium">Colour \ Size</th>
+                      <th className="px-3 py-2 text-left font-medium">{cat.option2Singular} \ {cat.option1Singular}</th>
                       {sizes.map((s) => <th key={s} className="px-2 py-2 font-semibold text-slate-700">{s}</th>)}
                     </tr>
                   </thead>
