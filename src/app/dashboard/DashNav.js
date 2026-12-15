@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Shirt, ShoppingBag, Truck, Settings, CreditCard } from "lucide-react";
+import { LayoutDashboard, Shirt, ShoppingBag, Truck, History, Settings, CreditCard } from "lucide-react";
 
 const items = [
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/products", label: "Products & Stock", short: "Stock", icon: Shirt },
   { href: "/dashboard/orders", label: "Orders", short: "Orders", icon: ShoppingBag },
   { href: "/dashboard/delivery", label: "Ready to Deliver", short: "Deliver", icon: Truck },
+  { href: "/dashboard/history", label: "Order History", short: "History", icon: History },
   { href: "/dashboard/settings", label: "Business Profile", short: "Profile", icon: Settings },
   { href: "/dashboard/subscription", label: "Subscription", short: "Plan", icon: CreditCard },
 ];
@@ -49,7 +50,7 @@ export function SideNav({ pendingCount = 0 }) {
 export function BottomNav({ pendingCount = 0 }) {
   const pathname = usePathname();
   return (
-    <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
       {items.map((item) => {
         const Icon = item.icon;
         const active = isActive(pathname, item);
@@ -57,7 +58,7 @@ export function BottomNav({ pendingCount = 0 }) {
           <Link
             key={item.href}
             href={item.href}
-            className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? "text-slate-900" : "text-slate-400"}`}
+            className={`relative flex min-w-14 flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${active ? "text-slate-900" : "text-slate-400"}`}
           >
             <Icon size={20} strokeWidth={active ? 2.4 : 2} />
             {item.short}
