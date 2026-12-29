@@ -27,6 +27,8 @@ const STATEMENTS = [
     subscription_status TEXT NOT NULL DEFAULT 'NONE',
     subscription_expires_at TEXT,
     subscription_months INTEGER NOT NULL DEFAULT 0,
+    expiry_warned_at TEXT,
+    expired_notified_at TEXT,
     enable_online INTEGER NOT NULL DEFAULT 1,
     enable_local INTEGER NOT NULL DEFAULT 1,
     enable_projects INTEGER NOT NULL DEFAULT 1,
@@ -238,6 +240,8 @@ async function initSchema() {
   if (!bCols.has("subscription_status")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_status TEXT NOT NULL DEFAULT 'NONE'");
   if (!bCols.has("subscription_expires_at")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_expires_at TEXT");
   if (!bCols.has("subscription_months")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_months INTEGER NOT NULL DEFAULT 0");
+  if (!bCols.has("expiry_warned_at")) await client.execute("ALTER TABLE businesses ADD COLUMN expiry_warned_at TEXT");
+  if (!bCols.has("expired_notified_at")) await client.execute("ALTER TABLE businesses ADD COLUMN expired_notified_at TEXT");
   if (!bCols.has("enable_online")) await client.execute("ALTER TABLE businesses ADD COLUMN enable_online INTEGER NOT NULL DEFAULT 1");
   if (!bCols.has("enable_local")) await client.execute("ALTER TABLE businesses ADD COLUMN enable_local INTEGER NOT NULL DEFAULT 1");
   if (!bCols.has("enable_projects")) await client.execute("ALTER TABLE businesses ADD COLUMN enable_projects INTEGER NOT NULL DEFAULT 1");

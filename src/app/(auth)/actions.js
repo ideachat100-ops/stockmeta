@@ -6,6 +6,7 @@ import { queryOne, execute } from "@/lib/db";
 import { createSession, destroySession } from "@/lib/auth";
 import { slugify, RESERVED_SLUGS } from "@/lib/utils";
 import { CATEGORY_MAP } from "@/lib/categories";
+import { sendWelcomeEmail } from "@/lib/email";
 
 async function uniqueSlug(base) {
   let slug = slugify(base) || "store";
@@ -39,6 +40,7 @@ export async function registerAction(_prev, formData) {
     "INSERT INTO businesses (email, password_hash, name, slug, category, phone, whatsapp) VALUES (?, ?, ?, ?, ?, ?, ?)",
     [email, hash, name, slug, category, phone, phone]
   );
+  await sendWelcomeEmail({ email, name }).catch(() => {});
   await createSession(res.lastInsertRowid);
   redirect("/dashboard?welcome=1");
 }
