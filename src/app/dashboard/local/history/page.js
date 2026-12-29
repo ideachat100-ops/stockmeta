@@ -46,9 +46,43 @@ export default async function LocalHistoryPage({ searchParams }) {
     args.push(`%${q}%`, `%${q}%`, `%${q}%`);
   }
 
-  const rows = await queryAll(
+  const localRows = await queryAll(
     `SELECT * FROM local_movements WHERE ${where.join(" AND ")} ORDER BY id DESC LIMIT 500`,
     args
+  );
+
+  let projectSales = [];
+  if (type === "ALL" || type === "SALE") {
+    const pWhere = ["e.business_id = ?", "e.kind = 'SALE'", "p.connect_local = 1"];
+    const pArgs = [business.id];
+    if (from) { pWhere.push("date(e.created_at, '+330 minutes') >= ?"); pArgs.push(from); }
+    if (to) { pWhere.push("date(e.created_at, '+330 minutes') <= ?"); pArgs.push(to); }
+    if (q) { pWhere.push("(e.title LIKE ? OR e.customer_name LIKE ? OR e.note LIKE ? OR p.name LIKE ?)"); pArgs.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
+    const pRows = await queryAll(
+      `SELECT e.*, p.name AS project_name FROM project_entries e JOIN projects p ON p.id = e.project_id WHERE ${pWhere.join(" AND ")} ORDER BY e.id DESC LIMIT 500`,
+      pArgs
+    );
+    projectSales = pRows.map((p) => ({
+      id: `prj-${p.id}`,
+      rawId: p.id,
+      project_id: p.project_id,
+      project_name: p.project_name,
+      item_name: p.title,
+      type: "SALE",
+      qty: p.qty || 1,
+      unit_price: Number(p.qty || 1) > 0 ? Number(p.amount) / Number(p.qty || 1) : Number(p.amount),
+      unit_cost: 0,
+      customer_name: p.customer_name || "",
+      payment_method: "PROJECT",
+      invoice_no: p.invoice_no,
+      note: p.note,
+      created_at: p.created_at,
+      source: "PROJECT",
+    }));
+  }
+
+  const rows = [...localRows.map((r) => ({ ...r, source: "LOCAL" })), ...projectSales].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
 
   let salesTotal = 0;
@@ -157,7 +191,14 @@ export default async function LocalHistoryPage({ searchParams }) {
                   return (
                     <tr key={r.id} className="hover:bg-slate-50">
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{formatDate(r.created_at)}</td>
-                      <td className="px-4 py-3 font-semibold">{r.item_name}</td>
+                      <td className="px-4 py-3 font-semibold">
+                        {r.item_name}
+                        {r.source === "PROJECT" && (
+                          <span className="ml-2 badge bg-indigo-50 text-indigo-700 ring-indigo-200">
+                            Project: {r.project_name}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3">
                         <span className={`badge ${TYPE_BADGE[r.type] || "bg-slate-100 text-slate-700 ring-slate-200"}`}>
                           {r.type}
@@ -175,7 +216,10 @@ export default async function LocalHistoryPage({ searchParams }) {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         {r.type === "SALE" ? (
-                          <Link href={`/dashboard/local/invoice/${r.id}`} className="btn btn-outline btn-sm">
+                          <Link
+                            href={r.source === "PROJECT" ? `/dashboard/projects/${r.project_id}/bill/${r.rawId}` : `/dashboard/local/invoice/${r.id}`}
+                            className="btn btn-outline btn-sm"
+                          >
                             <FileText size={13} /> {r.invoice_no || "Invoice"}
                           </Link>
                         ) : (

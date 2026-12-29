@@ -36,11 +36,29 @@ export async function loadProjectsSummary(businessId, status) {
     [businessId]
   );
 
+  const localSales = await queryOne(
+    "SELECT COALESCE(SUM(qty * unit_price), 0) AS total, COUNT(*) AS cnt FROM local_movements WHERE business_id = ? AND type = 'SALE'",
+    [businessId]
+  );
+  const localSalesTotal = Number(localSales?.total || 0);
+  const localSalesCount = Number(localSales?.cnt || 0);
+
+  const enriched = projects.map((p) =>
+    p.connect_local
+      ? {
+          ...p,
+          sales_total: Number(p.sales_total || 0) + localSalesTotal,
+          sale_count: Number(p.sale_count || 0) + localSalesCount,
+        }
+      : p
+  );
+
+  const hasConnected = projects.some((p) => p.connect_local);
   const totalExpenses = Number(entryTotals?.totalExpenses || 0);
-  const totalSales = Number(entryTotals?.totalSales || 0);
+  const totalSales = Number(entryTotals?.totalSales || 0) + (hasConnected ? localSalesTotal : 0);
 
   return {
-    projects,
+    projects: enriched,
     totals: {
       totalProjects: Number(counts?.totalProjects || 0),
       activeCount: Number(counts?.activeCount || 0),

@@ -93,8 +93,35 @@ export async function GET(req) {
   if (q) { where.push("(item_name LIKE ? OR customer_name LIKE ? OR note LIKE ?)"); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
 
   const movs = await queryAll(`SELECT * FROM local_movements WHERE ${where.join(" AND ")} ORDER BY id DESC`, args);
+  let projectSales = [];
+  if (moveType === "ALL" || moveType === "SALE") {
+    const pWhere = ["e.business_id = ?", "e.kind = 'SALE'", "p.connect_local = 1"];
+    const pArgs = [business.id];
+    if (from) { pWhere.push("date(e.created_at, '+330 minutes') >= ?"); pArgs.push(from); }
+    if (to) { pWhere.push("date(e.created_at, '+330 minutes') <= ?"); pArgs.push(to); }
+    if (q) { pWhere.push("(e.title LIKE ? OR e.customer_name LIKE ? OR e.note LIKE ? OR p.name LIKE ?)"); pArgs.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
+    const pRows = await queryAll(
+      `SELECT e.*, p.name AS project_name FROM project_entries e JOIN projects p ON p.id = e.project_id WHERE ${pWhere.join(" AND ")} ORDER BY e.id DESC`,
+      pArgs
+    );
+    projectSales = pRows.map((p) => ({
+      created_at: p.created_at,
+      item_name: `${p.title} [Project: ${p.project_name}]`,
+      type: "SALE",
+      qty: p.qty || 1,
+      unit_price: Number(p.qty || 1) > 0 ? Number(p.amount) / Number(p.qty || 1) : Number(p.amount),
+      unit_cost: 0,
+      customer_name: p.customer_name || "",
+      payment_method: "PROJECT",
+      note: p.note || "",
+    }));
+  }
+
+  const allRows = [...movs, ...projectSales].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
   const header = ["Date", "Item Name", "Type", "Quantity", "Unit Price (Rs)", "Amount (Rs)", "Profit (Rs)", "Customer", "Payment", "Note"];
-  const rows = movs.map((m) => {
+  const rows = allRows.map((m) => {
     const amt = m.type === "SALE" ? Number(m.qty) * Number(m.unit_price) : 0;
     const profit = m.type === "SALE" ? Number(m.qty) * (Number(m.unit_price) - Number(m.unit_cost)) : 0;
     return [

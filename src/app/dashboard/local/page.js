@@ -20,12 +20,19 @@ export default async function LocalStockPage() {
     [business.id]
   );
 
+  const projectSales = await queryOne(
+    `SELECT COALESCE(SUM(e.amount), 0) AS revenue
+     FROM project_entries e JOIN projects p ON p.id = e.project_id
+     WHERE e.business_id = ? AND e.kind = 'SALE' AND p.connect_local = 1`,
+    [business.id]
+  );
+
   const stats = {
     totalUnits: items.reduce((s, i) => s + Number(i.stock || 0), 0),
     stockCostValue: items.reduce((s, i) => s + Number(i.stock || 0) * Number(i.cost_price || 0), 0),
     stockRetailValue: items.reduce((s, i) => s + Number(i.stock || 0) * Number(i.selling_price || 0), 0),
     lowOrOut: items.filter((i) => Number(i.stock) <= Number(i.min_stock)).length,
-    salesRevenue: Number(sales?.revenue || 0),
+    salesRevenue: Number(sales?.revenue || 0) + Number(projectSales?.revenue || 0),
     salesProfit: Number(sales?.profit || 0),
   };
 

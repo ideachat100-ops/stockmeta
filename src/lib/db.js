@@ -173,6 +173,7 @@ const STATEMENTS = [
     name TEXT NOT NULL,
     project_date TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'ACTIVE',
+    connect_local INTEGER NOT NULL DEFAULT 0,
     note TEXT DEFAULT '',
     finished_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -241,6 +242,9 @@ async function initSchema() {
   const lmCols = new Set((await client.execute("PRAGMA table_info(local_movements)")).rows.map((c) => c.name));
   if (!lmCols.has("invoice_no")) await client.execute("ALTER TABLE local_movements ADD COLUMN invoice_no TEXT");
   if (!lmCols.has("share_code")) await client.execute("ALTER TABLE local_movements ADD COLUMN share_code TEXT");
+
+  const prjCols = new Set((await client.execute("PRAGMA table_info(projects)")).rows.map((c) => c.name));
+  if (!prjCols.has("connect_local")) await client.execute("ALTER TABLE projects ADD COLUMN connect_local INTEGER NOT NULL DEFAULT 0");
 }
 
 function ready() {

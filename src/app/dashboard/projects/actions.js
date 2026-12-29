@@ -21,13 +21,14 @@ export async function createProjectAction(_prev, formData) {
   const business = await requireBusiness();
   const name = str(formData, "name", 120);
   const projectDate = str(formData, "project_date", 20) || new Date().toISOString().slice(0, 10);
+  const connectLocal = formData.get("connect_local") ? 1 : 0;
   const note = str(formData, "note", 300);
 
   if (name.length < 1) return { error: "Please enter a project name." };
 
   const res = await execute(
-    "INSERT INTO projects (business_id, name, project_date, status, note) VALUES (?, ?, ?, 'ACTIVE', ?)",
-    [business.id, name, projectDate, note]
+    "INSERT INTO projects (business_id, name, project_date, status, connect_local, note) VALUES (?, ?, ?, 'ACTIVE', ?, ?)",
+    [business.id, name, projectDate, connectLocal, note]
   );
 
   revalidatePath("/dashboard/projects");
@@ -123,26 +124,42 @@ export async function addProjectSaleAction(projectId, _prev, formData) {
   const customerPhone = str(formData, "customer_phone", 30);
   const note = str(formData, "note", 300);
   const entryDate = str(formData, "entry_date", 20);
+  const localItemId = Number(formData.get("local_item_id") || 0);
 
   if (title.length < 1) return { error: "Sale title / item is required." };
   if (!Number.isFinite(amount) || amount <= 0) return { error: "Please enter a valid sale amount." };
 
-  const saleId = await tx(async (t) => {
-    await t.execute("UPDATE businesses SET invoice_seq = invoice_seq + 1 WHERE id = ?", [business.id]);
-    const { invoice_seq } = await t.queryOne("SELECT invoice_seq FROM businesses WHERE id = ?", [business.id]);
-    const invoiceNo = `PRJ-${new Date().getFullYear()}-${String(invoice_seq).padStart(5, "0")}`;
-    const shareCode = randomShareCode();
+  let saleId;
+  try {
+    saleId = await tx(async (t) => {
+      if (localItemId > 0) {
+        const lItem = await t.queryOne("SELECT * FROM local_items WHERE id = ? AND business_id = ?", [localItemId, business.id]);
+        if (!lItem) throw new Error("Selected local stock item not found.");
+        const newStock = Number(lItem.stock) - qty;
+        if (newStock < 0) throw new Error(`Not enough local stock for ${lItem.name} (Available: ${lItem.stock} ${lItem.unit}).`);
+        await t.execute("UPDATE local_items SET stock = ?, updated_at = datetime('now') WHERE id = ?", [newStock, lItem.id]);
+      }
 
-    const res = await t.execute(
-      `INSERT INTO project_entries (project_id, business_id, kind, title, amount, qty, unit, customer_name, customer_phone, invoice_no, share_code, note, entry_date)
-       VALUES (?, ?, 'SALE', ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), datetime('now')))`,
-      [projectId, business.id, title, amount, qty, unit, customerName, customerPhone, invoiceNo, shareCode, note, entryDate]
-    );
-    return res.lastInsertRowid;
-  });
+      await t.execute("UPDATE businesses SET invoice_seq = invoice_seq + 1 WHERE id = ?", [business.id]);
+      const { invoice_seq } = await t.queryOne("SELECT invoice_seq FROM businesses WHERE id = ?", [business.id]);
+      const invoiceNo = `PRJ-${new Date().getFullYear()}-${String(invoice_seq).padStart(5, "0")}`;
+      const shareCode = randomShareCode();
+
+      const res = await t.execute(
+        `INSERT INTO project_entries (project_id, business_id, kind, title, amount, qty, unit, customer_name, customer_phone, invoice_no, share_code, note, entry_date)
+         VALUES (?, ?, 'SALE', ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), datetime('now')))`,
+        [projectId, business.id, title, amount, qty, unit, customerName, customerPhone, invoiceNo, shareCode, note, entryDate]
+      );
+      return res.lastInsertRowid;
+    });
+  } catch (e) {
+    return { error: e.message || "Could not record sale." };
+  }
 
   revalidatePath(`/dashboard/projects/${projectId}`);
   revalidatePath("/dashboard/projects");
+  revalidatePath("/dashboard/local");
+  revalidatePath("/dashboard/local/history");
   return { ok: "Sale added.", saleId, ts: Date.now() };
 }
 

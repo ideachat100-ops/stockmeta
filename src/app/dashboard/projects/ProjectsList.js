@@ -97,15 +97,20 @@ export default function ProjectsList({ mode = "ACTIVE", projects, totals }) {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="text-base font-bold text-slate-900 group-hover:text-brand-600">{p.name}</h3>
-                    <span
-                      className={`badge shrink-0 ${
-                        p.status === "FINISHED"
-                          ? "bg-emerald-100 text-emerald-800 ring-emerald-200"
-                          : "bg-blue-100 text-blue-800 ring-blue-200"
-                      }`}
-                    >
-                      {p.status}
-                    </span>
+                    <div className="flex shrink-0 flex-wrap gap-1">
+                      {!!p.connect_local && (
+                        <span className="badge bg-indigo-50 text-indigo-700 ring-indigo-200">Local Sync</span>
+                      )}
+                      <span
+                        className={`badge ${
+                          p.status === "FINISHED"
+                            ? "bg-emerald-100 text-emerald-800 ring-emerald-200"
+                            : "bg-blue-100 text-blue-800 ring-blue-200"
+                        }`}
+                      >
+                        {p.status}
+                      </span>
+                    </div>
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
                     <Calendar size={12} /> {p.project_date}
@@ -173,6 +178,20 @@ export default function ProjectsList({ mode = "ACTIVE", projects, totals }) {
                 <label className="label" htmlFor="p_note">Note (optional)</label>
                 <input id="p_note" name="note" className="input" placeholder="Trip / project details…" />
               </div>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
+                <input
+                  type="checkbox"
+                  name="connect_local"
+                  className="mt-0.5 h-4 w-4 rounded accent-indigo-600"
+                />
+                <div className="text-xs">
+                  <p className="font-semibold text-indigo-950">Connect with Local Stock (Local Stock සමඟ සම්බන්ධ කරන්න)</p>
+                  <p className="mt-0.5 text-indigo-800/80">
+                    Sales recorded in either this project or Local Stock will automatically appear in both.
+                  </p>
+                </div>
+              </label>
 
               {state?.error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{state.error}</p>}
               <div className="flex justify-end gap-2 pt-1">

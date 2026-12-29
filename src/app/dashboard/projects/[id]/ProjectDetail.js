@@ -30,7 +30,7 @@ import {
   deleteProjectEntryAction,
 } from "../actions";
 
-export default function ProjectDetail({ project, expenses, sales }) {
+export default function ProjectDetail({ project, expenses, sales, localItems = [] }) {
   const router = useRouter();
   const [billModal, setBillModal] = useState(null); // URL string of bill photo
   const [billFileName, setBillFileName] = useState("");
@@ -74,6 +74,9 @@ export default function ProjectDetail({ project, expenses, sales }) {
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-extrabold">{project.name}</h1>
+            {!!project.connect_local && (
+              <span className="badge bg-indigo-50 text-indigo-700 ring-indigo-200">Connected to Local Stock</span>
+            )}
             <span
               className={`badge ${
                 isFinished ? "bg-emerald-100 text-emerald-800 ring-emerald-200" : "bg-blue-100 text-blue-800 ring-blue-200"
@@ -276,6 +279,19 @@ export default function ProjectDetail({ project, expenses, sales }) {
                 <span className="text-sm font-semibold">{formatMoney(totalSales)}</span>
               </h2>
               <form action={saleAction} className="space-y-3">
+                {!!project.connect_local && localItems.length > 0 && (
+                  <div>
+                    <label className="label text-xs">Deduct from Local Stock Item (optional)</label>
+                    <select className="input py-2" name="local_item_id" defaultValue="">
+                      <option value="">None (record sale only)</option>
+                      {localItems.map((it) => (
+                        <option key={it.id} value={it.id}>
+                          {it.name} ({it.stock} {it.unit} left)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="label text-xs">Item / Sale Title *</label>
@@ -334,14 +350,19 @@ export default function ProjectDetail({ project, expenses, sales }) {
                   {sales.map((s) => (
                     <li key={s.id} className="flex items-start justify-between gap-3 px-5 py-3 text-sm">
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-slate-900">
-                          {s.title} <span className="text-xs font-normal text-slate-500">({s.qty} {s.unit})</span>
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-semibold text-slate-900">
+                            {s.title} <span className="text-xs font-normal text-slate-500">({s.qty} {s.unit})</span>
+                          </p>
+                          {s.source === "LOCAL" && (
+                            <span className="badge bg-emerald-50 text-emerald-700 ring-emerald-200">Local Stock</span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500">
                           {s.customer_name || "Walk-in / Buyer"} · {formatDate(s.entry_date || s.created_at, false)}
                         </p>
                         <Link
-                          href={`/dashboard/projects/${project.id}/bill/${s.id}`}
+                          href={s.source === "LOCAL" ? `/dashboard/local/invoice/${s.rawId}` : `/dashboard/projects/${project.id}/bill/${s.id}`}
                           className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                         >
                           <FileText size={12} /> Print / Share Bill ({s.invoice_no})
@@ -349,13 +370,15 @@ export default function ProjectDetail({ project, expenses, sales }) {
                       </div>
                       <div className="flex items-center gap-2 text-right">
                         <span className="font-bold text-indigo-700">{formatMoney(s.amount)}</span>
-                        <form action={deleteProjectEntryAction}>
-                          <input type="hidden" name="entryId" value={s.id} />
-                          <input type="hidden" name="projectId" value={project.id} />
-                          <ConfirmButton message="Remove this sale?" className="rounded p-1 text-slate-400 hover:text-rose-600">
-                            <Trash2 size={14} />
-                          </ConfirmButton>
-                        </form>
+                        {s.source !== "LOCAL" && (
+                          <form action={deleteProjectEntryAction}>
+                            <input type="hidden" name="entryId" value={s.id} />
+                            <input type="hidden" name="projectId" value={project.id} />
+                            <ConfirmButton message="Remove this sale?" className="rounded p-1 text-slate-400 hover:text-rose-600">
+                              <Trash2 size={14} />
+                            </ConfirmButton>
+                          </form>
+                        )}
                       </div>
                     </li>
                   ))}
