@@ -27,6 +27,9 @@ const STATEMENTS = [
     subscription_status TEXT NOT NULL DEFAULT 'NONE',
     subscription_expires_at TEXT,
     subscription_months INTEGER NOT NULL DEFAULT 0,
+    enable_online INTEGER NOT NULL DEFAULT 1,
+    enable_local INTEGER NOT NULL DEFAULT 1,
+    enable_projects INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS platform_settings (
@@ -235,6 +238,9 @@ async function initSchema() {
   if (!bCols.has("subscription_status")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_status TEXT NOT NULL DEFAULT 'NONE'");
   if (!bCols.has("subscription_expires_at")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_expires_at TEXT");
   if (!bCols.has("subscription_months")) await client.execute("ALTER TABLE businesses ADD COLUMN subscription_months INTEGER NOT NULL DEFAULT 0");
+  if (!bCols.has("enable_online")) await client.execute("ALTER TABLE businesses ADD COLUMN enable_online INTEGER NOT NULL DEFAULT 1");
+  if (!bCols.has("enable_local")) await client.execute("ALTER TABLE businesses ADD COLUMN enable_local INTEGER NOT NULL DEFAULT 1");
+  if (!bCols.has("enable_projects")) await client.execute("ALTER TABLE businesses ADD COLUMN enable_projects INTEGER NOT NULL DEFAULT 1");
 
   const pCols = new Set((await client.execute("PRAGMA table_info(products)")).rows.map((c) => c.name));
   if (!pCols.has("made_to_order")) await client.execute("ALTER TABLE products ADD COLUMN made_to_order INTEGER NOT NULL DEFAULT 0");

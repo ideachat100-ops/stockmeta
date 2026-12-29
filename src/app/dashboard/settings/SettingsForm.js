@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { Upload, Shirt } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
+import StoreLink from "@/components/StoreLink";
 import { fileUrl, slugify } from "@/lib/utils";
 import { CATEGORIES } from "@/lib/categories";
 
@@ -61,12 +62,60 @@ export default function SettingsForm({ business, action, passwordAction }) {
             <p className="mt-1 text-xs text-slate-400">Product variant options & storefront labels adapt to your selected category.</p>
           </div>
           <div>
-            <label className="label" htmlFor="slug">Public store link</label>
+            <label className="label" htmlFor="slug">Public online store link</label>
             <div className="flex overflow-hidden rounded-xl border border-slate-300 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20">
               <span className="flex items-center bg-slate-50 px-3 text-sm text-slate-500">{origin.replace(/^https?:\/\//, "")}/</span>
               <input id="slug" name="slug" value={slug} onChange={(e) => setSlug(slugify(e.target.value))}
                 className="min-w-0 flex-1 px-3 py-2.5 text-sm focus:outline-none" required />
             </div>
+            <div className="mt-2">
+              <StoreLink slug={slug || business.slug} />
+            </div>
+          </div>
+        </section>
+
+        <section className="card space-y-3 p-5">
+          <div>
+            <h2 className="font-semibold">Visible Modules (කොටස් On / Off කරන්න)</h2>
+            <p className="text-xs text-slate-500">Turn off any section you do not use so your sidebar stays clean.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                name="enable_online"
+                defaultChecked={business.enable_online !== 0}
+                className="mt-0.5 h-4 w-4 rounded accent-slate-900"
+              />
+              <div className="text-xs">
+                <p className="font-bold text-slate-900">Online Stock</p>
+                <p className="text-slate-500">Storefront, online orders & delivery</p>
+              </div>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                name="enable_local"
+                defaultChecked={business.enable_local !== 0}
+                className="mt-0.5 h-4 w-4 rounded accent-slate-900"
+              />
+              <div className="text-xs">
+                <p className="font-bold text-slate-900">Local Stock</p>
+                <p className="text-slate-500">Offline shop, warehouse & counter sales</p>
+              </div>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                name="enable_projects"
+                defaultChecked={business.enable_projects !== 0}
+                className="mt-0.5 h-4 w-4 rounded accent-slate-900"
+              />
+              <div className="text-xs">
+                <p className="font-bold text-slate-900">Projects & Ledger</p>
+                <p className="text-slate-500">Trips, expenses, bills & project profit</p>
+              </div>
+            </label>
           </div>
         </section>
 

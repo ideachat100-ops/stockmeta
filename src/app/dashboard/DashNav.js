@@ -58,21 +58,24 @@ const SECTIONS = [
     key: "account",
     title: "Account",
     items: [
-      { href: "/dashboard/settings", label: "Business Profile", short: "Profile", icon: Settings },
+      { href: "/dashboard/settings", label: "Settings", short: "Settings", icon: Settings },
       { href: "/dashboard/subscription", label: "Subscription", short: "Plan", icon: CreditCard },
     ],
   },
 ];
 
-const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
+function visibleSections(enabled) {
+  return SECTIONS.filter((s) => enabled?.[s.key] !== false);
+}
 
 function isActive(pathname, item) {
   return item.exact ? pathname === item.href : pathname.startsWith(item.href);
 }
 
-export function SideNav({ pendingCount = 0 }) {
+export function SideNav({ pendingCount = 0, enabled = { online: true, local: true, projects: true } }) {
   const pathname = usePathname();
   const [openSections, setOpenSections] = useState({ online: true, local: true, projects: true });
+  const sections = visibleSections(enabled);
 
   useEffect(() => {
     try {
@@ -99,7 +102,7 @@ export function SideNav({ pendingCount = 0 }) {
 
   return (
     <nav className="space-y-4 overflow-y-auto pr-1">
-      {SECTIONS.map((sec) => {
+      {sections.map((sec) => {
         const hasActiveChild = sec.items.some((it) => isActive(pathname, it));
         const isOpen = !sec.collapsible || openSections[sec.key] !== false || hasActiveChild;
 
@@ -156,11 +159,12 @@ export function SideNav({ pendingCount = 0 }) {
   );
 }
 
-export function BottomNav({ pendingCount = 0 }) {
+export function BottomNav({ pendingCount = 0, enabled = { online: true, local: true, projects: true } }) {
   const pathname = usePathname();
+  const items = visibleSections(enabled).flatMap((s) => s.items);
   return (
     <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-      {ALL_ITEMS.map((item) => {
+      {items.map((item) => {
         const Icon = item.icon;
         const active = isActive(pathname, item);
         return (

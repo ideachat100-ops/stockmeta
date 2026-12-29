@@ -6,7 +6,6 @@ import { fileUrl, formatDate } from "@/lib/utils";
 import { getSubscriptionInfo } from "@/lib/subscription";
 import { logoutAction } from "../(auth)/actions";
 import { SideNav, BottomNav } from "./DashNav";
-import StoreLink from "@/components/StoreLink";
 import CategoryOnboarding from "./CategoryOnboarding";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +17,11 @@ export default async function DashboardLayout({ children }) {
     [business.id]
   )) || { c: 0 };
   const sub = getSubscriptionInfo(business);
+  const enabled = {
+    online: business.enable_online !== 0,
+    local: business.enable_local !== 0,
+    projects: business.enable_projects !== 0,
+  };
 
   const logo = business.logo ? (
     <img src={fileUrl(business.logo)} alt="" className="h-9 w-9 rounded-xl object-cover ring-1 ring-slate-200" />
@@ -36,12 +40,8 @@ export default async function DashboardLayout({ children }) {
             <p className="text-xs text-slate-400">StockMate</p>
           </div>
         </Link>
-        <SideNav pendingCount={pendingCount} />
-        <div className="mt-auto space-y-3">
-          <div>
-            <p className="mb-1 px-1 text-xs font-medium text-slate-400">Your storefront</p>
-            <StoreLink slug={business.slug} />
-          </div>
+        <SideNav pendingCount={pendingCount} enabled={enabled} />
+        <div className="mt-auto pt-3">
           <form action={logoutAction}>
             <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600">
               <LogOut size={18} /> Log out
@@ -56,12 +56,9 @@ export default async function DashboardLayout({ children }) {
           {logo}
           <span className="truncate text-sm font-bold">{business.name}</span>
         </Link>
-        <div className="flex items-center gap-1">
-          <StoreLink slug={business.slug} compact />
-          <form action={logoutAction}>
-            <button className="btn btn-outline btn-sm" title="Log out"><LogOut size={14} /></button>
-          </form>
-        </div>
+        <form action={logoutAction}>
+          <button className="btn btn-outline btn-sm" title="Log out"><LogOut size={14} /></button>
+        </form>
       </header>
 
       <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
@@ -105,7 +102,7 @@ export default async function DashboardLayout({ children }) {
           children
         )}
       </main>
-      <BottomNav pendingCount={pendingCount} />
+      <BottomNav pendingCount={pendingCount} enabled={enabled} />
     </div>
   );
 }

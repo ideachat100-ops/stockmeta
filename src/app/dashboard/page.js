@@ -1,12 +1,11 @@
 import Link from "next/link";
 import {
-  ShoppingBag, Clock, CheckCircle2, Wallet, TrendingUp, AlertTriangle, PackageX, ArrowRight, Truck, XCircle, Sparkles,
+  ShoppingBag, Clock, CheckCircle2, Wallet, TrendingUp, AlertTriangle, PackageX, ArrowRight, Truck, XCircle,
 } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
 import { queryOne, queryAll } from "@/lib/db";
 import { formatMoney, formatDate, LOW_STOCK_THRESHOLD, REVENUE_STATUSES } from "@/lib/utils";
 import StatusBadge, { PaymentBadge } from "@/components/StatusBadge";
-import StoreLink from "@/components/StoreLink";
 
 export const metadata = { title: "Dashboard" };
 
@@ -33,10 +32,12 @@ function Stat({ icon: Icon, label, value, sub, tone = "slate" }) {
   );
 }
 
-export default async function DashboardPage({ searchParams }) {
+export default async function DashboardPage() {
   const business = await requireBusiness();
-  const sp = await searchParams;
   const bid = business.id;
+  const showOnline = business.enable_online !== 0;
+  const showLocal = business.enable_local !== 0;
+  const showProjects = business.enable_projects !== 0;
 
   const counts = await queryOne(
     `SELECT
@@ -93,8 +94,6 @@ export default async function DashboardPage({ searchParams }) {
 
   const recent = await queryAll("SELECT * FROM orders WHERE business_id = ? ORDER BY id DESC LIMIT 6", [bid]);
 
-  const profileIncomplete = !business.logo || !business.address || !business.bank_account_no;
-
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -102,29 +101,19 @@ export default async function DashboardPage({ searchParams }) {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Hello, {business.name} 👋</h1>
           <p className="text-sm text-slate-500">Here is how your business is doing.</p>
         </div>
-        <div className="flex gap-2">
-          <Link href="/dashboard/products/new" className="btn btn-primary">+ Add design</Link>
-          <Link href="/dashboard/orders?status=PENDING" className="btn btn-outline">Pending orders</Link>
+        <div className="flex flex-wrap gap-2">
+          {showOnline && (
+            <>
+              <Link href="/dashboard/products/new" className="btn btn-primary">+ Add online product</Link>
+              <Link href="/dashboard/orders?status=PENDING" className="btn btn-outline">Pending orders</Link>
+            </>
+          )}
+          {showLocal && <Link href="/dashboard/local" className="btn btn-outline">Local Stock</Link>}
+          {showProjects && <Link href="/dashboard/projects" className="btn btn-outline">Projects</Link>}
         </div>
       </div>
 
-      {(sp?.welcome || profileIncomplete) && (
-        <div className="card flex flex-col gap-3 border-indigo-200 bg-gradient-to-r from-indigo-50 to-cyan-50 p-4 sm:flex-row sm:items-center">
-          <Sparkles className="shrink-0 text-indigo-600" />
-          <div className="flex-1 text-sm">
-            <p className="font-semibold text-slate-900">{sp?.welcome ? "Your store is live!" : "Complete your business profile"}</p>
-            <p className="text-slate-600">
-              Add your logo, address and bank details – they appear on invoices, shipping labels and the bank-transfer checkout.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <StoreLink slug={business.slug} compact />
-            <Link href="/dashboard/settings" className="btn btn-brand btn-sm">Edit profile</Link>
-          </div>
-        </div>
-      )}
-
-      {lowStock.length > 0 && (
+      {showOnline && lowStock.length > 0 && (
         <div className="card border-amber-300 bg-amber-50 p-4">
           <div className="mb-3 flex items-center gap-2 font-semibold text-amber-900">
             <AlertTriangle size={18} /> Low Stock Alert – {lowStock.length} variant{lowStock.length > 1 ? "s" : ""} below {LOW_STOCK_THRESHOLD} pcs

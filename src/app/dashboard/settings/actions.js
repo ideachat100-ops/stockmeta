@@ -17,6 +17,9 @@ export async function saveProfile(_prev, formData) {
   const rawCat = str(formData, "category", 40);
   const category = CATEGORY_MAP[rawCat] ? rawCat : business.category || "clothing";
   const fee = Number(formData.get("delivery_fee"));
+  const enableOnline = formData.get("enable_online") ? 1 : 0;
+  const enableLocal = formData.get("enable_local") ? 1 : 0;
+  const enableProjects = formData.get("enable_projects") ? 1 : 0;
 
   if (name.length < 2) return { error: "Business name is required." };
   if (slug.length < 3) return { error: "Store link must have at least 3 letters or numbers." };
@@ -43,11 +46,13 @@ export async function saveProfile(_prev, formData) {
 
   await execute(
     `UPDATE businesses SET name = ?, slug = ?, category = ?, tagline = ?, logo = ?, address = ?, phone = ?, whatsapp = ?,
-      bank_name = ?, bank_branch = ?, bank_account_name = ?, bank_account_no = ?, delivery_fee = ? WHERE id = ?`,
+      bank_name = ?, bank_branch = ?, bank_account_name = ?, bank_account_no = ?, delivery_fee = ?,
+      enable_online = ?, enable_local = ?, enable_projects = ? WHERE id = ?`,
     [
       name, slug, category, str(formData, "tagline", 140), logo, str(formData, "address", 400), str(formData, "phone", 30),
       str(formData, "whatsapp", 30), str(formData, "bank_name", 80), str(formData, "bank_branch", 80),
-      str(formData, "bank_account_name", 80), str(formData, "bank_account_no", 40), fee, business.id,
+      str(formData, "bank_account_name", 80), str(formData, "bank_account_no", 40), fee,
+      enableOnline, enableLocal, enableProjects, business.id,
     ]
   );
   revalidatePath("/", "layout");
