@@ -167,6 +167,36 @@ const STATEMENTS = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE INDEX IF NOT EXISTS idx_local_mov_business ON local_movements(business_id)`,
+  `CREATE TABLE IF NOT EXISTS projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL REFERENCES businesses(id),
+    name TEXT NOT NULL,
+    project_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    note TEXT DEFAULT '',
+    finished_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_projects_business ON projects(business_id, status)`,
+  `CREATE TABLE IF NOT EXISTS project_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES projects(id),
+    business_id INTEGER NOT NULL REFERENCES businesses(id),
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    qty REAL DEFAULT 1,
+    unit TEXT DEFAULT '',
+    customer_name TEXT DEFAULT '',
+    customer_phone TEXT DEFAULT '',
+    bill_photo TEXT,
+    invoice_no TEXT,
+    share_code TEXT,
+    note TEXT DEFAULT '',
+    entry_date TEXT DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_entries_project ON project_entries(project_id, kind)`,
 ];
 
 const g = globalThis;

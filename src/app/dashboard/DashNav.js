@@ -13,6 +13,8 @@ import {
   CreditCard,
   Warehouse,
   ClipboardList,
+  FolderKanban,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
@@ -44,6 +46,15 @@ const SECTIONS = [
     ],
   },
   {
+    key: "projects",
+    title: "Projects & Ledger",
+    collapsible: true,
+    items: [
+      { href: "/dashboard/projects", label: "Active Projects", short: "Projects", icon: FolderKanban, exact: true },
+      { href: "/dashboard/projects/finished", label: "Finished Projects", short: "Done", icon: CheckCircle2 },
+    ],
+  },
+  {
     key: "account",
     title: "Account",
     items: [
@@ -61,7 +72,7 @@ function isActive(pathname, item) {
 
 export function SideNav({ pendingCount = 0 }) {
   const pathname = usePathname();
-  const [openSections, setOpenSections] = useState({ online: true, local: true });
+  const [openSections, setOpenSections] = useState({ online: true, local: true, projects: true });
 
   useEffect(() => {
     try {
