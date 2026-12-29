@@ -132,6 +132,39 @@ const STATEMENTS = [
     data TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS local_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL REFERENCES businesses(id),
+    sku TEXT DEFAULT '',
+    name TEXT NOT NULL,
+    group_name TEXT DEFAULT '',
+    unit TEXT NOT NULL DEFAULT 'pcs',
+    supplier TEXT DEFAULT '',
+    location TEXT DEFAULT '',
+    cost_price REAL NOT NULL DEFAULT 0,
+    selling_price REAL NOT NULL DEFAULT 0,
+    stock REAL NOT NULL DEFAULT 0,
+    min_stock REAL NOT NULL DEFAULT 5,
+    note TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_local_items_business ON local_items(business_id)`,
+  `CREATE TABLE IF NOT EXISTS local_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL REFERENCES businesses(id),
+    item_id INTEGER NOT NULL REFERENCES local_items(id),
+    item_name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    qty REAL NOT NULL,
+    unit_price REAL NOT NULL DEFAULT 0,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    customer_name TEXT DEFAULT '',
+    payment_method TEXT DEFAULT 'CASH',
+    note TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_local_mov_business ON local_movements(business_id)`,
 ];
 
 const g = globalThis;
