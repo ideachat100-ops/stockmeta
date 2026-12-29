@@ -161,6 +161,8 @@ const STATEMENTS = [
     unit_cost REAL NOT NULL DEFAULT 0,
     customer_name TEXT DEFAULT '',
     payment_method TEXT DEFAULT 'CASH',
+    invoice_no TEXT,
+    share_code TEXT,
     note TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
@@ -205,6 +207,10 @@ async function initSchema() {
 
   const pCols = new Set((await client.execute("PRAGMA table_info(products)")).rows.map((c) => c.name));
   if (!pCols.has("made_to_order")) await client.execute("ALTER TABLE products ADD COLUMN made_to_order INTEGER NOT NULL DEFAULT 0");
+
+  const lmCols = new Set((await client.execute("PRAGMA table_info(local_movements)")).rows.map((c) => c.name));
+  if (!lmCols.has("invoice_no")) await client.execute("ALTER TABLE local_movements ADD COLUMN invoice_no TEXT");
+  if (!lmCols.has("share_code")) await client.execute("ALTER TABLE local_movements ADD COLUMN share_code TEXT");
 }
 
 function ready() {

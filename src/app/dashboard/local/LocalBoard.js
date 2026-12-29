@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Minus,
@@ -24,6 +25,7 @@ import { saveLocalItemAction, deleteLocalItemAction, recordLocalMovementAction }
 const UNITS = ["pcs", "kg", "g", "L", "ml", "box", "pack", "roll", "bottle", "pair", "set"];
 
 export default function LocalBoard({ items, stats }) {
+  const router = useRouter();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all"); // all | low | out
   const [groupFilter, setGroupFilter] = useState("ALL");
@@ -39,7 +41,12 @@ export default function LocalBoard({ items, stats }) {
 
   const [moveState, moveFormAction] = useActionState(async (prev, fd) => {
     const res = await recordLocalMovementAction(prev, fd);
-    if (res?.ok) setMoveModal(null);
+    if (res?.ok) {
+      setMoveModal(null);
+      if (res.saleId) {
+        router.push(`/dashboard/local/invoice/${res.saleId}`);
+      }
+    }
     return res;
   }, null);
 

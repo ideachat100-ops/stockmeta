@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ClipboardList, Download, FileSpreadsheet, Search } from "lucide-react";
+import { ArrowLeft, ClipboardList, Download, FileSpreadsheet, FileText, Search } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
 import { queryAll } from "@/lib/db";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -148,6 +148,7 @@ export default async function LocalHistoryPage({ searchParams }) {
                   <th className="px-4 py-3 text-right font-medium">Qty</th>
                   <th className="px-4 py-3 text-left font-medium">Customer / Note</th>
                   <th className="px-4 py-3 text-right font-medium">Amount</th>
+                  <th className="px-4 py-3 text-right font-medium">Invoice</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -171,6 +172,15 @@ export default async function LocalHistoryPage({ searchParams }) {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
                         {r.type === "SALE" ? formatMoney(amount) : "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        {r.type === "SALE" ? (
+                          <Link href={`/dashboard/local/invoice/${r.id}`} className="btn btn-outline btn-sm">
+                            <FileText size={13} /> {r.invoice_no || "Invoice"}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                     </tr>
                   );

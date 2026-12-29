@@ -1,10 +1,19 @@
 "use server";
 
+import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { queryOne, execute, tx } from "@/lib/db";
 import { requireBusiness } from "@/lib/auth";
 
 const str = (fd, k, max = 200) => String(fd.get(k) || "").trim().slice(0, max);
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function randomShareCode() {
+  const bytes = crypto.randomBytes(8);
+  let s = "LS-";
+  for (let i = 0; i < 8; i++) s += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  return s;
+}
 
 export async function saveLocalItemAction(_prev, formData) {
   const business = await requireBusiness();
@@ -82,6 +91,7 @@ export async function recordLocalMovementAction(_prev, formData) {
 
   const customPriceRaw = formData.get("unit_price");
 
+  let saleResult = null;
   try {
     await tx(async (t) => {
       const item = await t.queryOne("SELECT * FROM local_items WHERE id = ? AND business_id = ?", [itemId, business.id]);
@@ -97,12 +107,24 @@ export async function recordLocalMovementAction(_prev, formData) {
           ? Math.max(0, Number(customPriceRaw))
           : Number(item.selling_price || 0);
 
+      let invoiceNo = null;
+      let shareCode = null;
+      if (type === "SALE") {
+        await t.execute("UPDATE businesses SET invoice_seq = invoice_seq + 1 WHERE id = ?", [business.id]);
+        const { invoice_seq } = await t.queryOne("SELECT invoice_seq FROM businesses WHERE id = ?", [business.id]);
+        invoiceNo = `LOC-${new Date().getFullYear()}-${String(invoice_seq).padStart(5, "0")}`;
+        shareCode = randomShareCode();
+      }
+
       await t.execute("UPDATE local_items SET stock = ?, updated_at = datetime('now') WHERE id = ?", [newStock, item.id]);
-      await t.execute(
-        `INSERT INTO local_movements (business_id, item_id, item_name, type, qty, unit_price, unit_cost, customer_name, payment_method, note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [business.id, item.id, item.name, type, qty, unitPrice, Number(item.cost_price || 0), customerName, paymentMethod, note]
+      const ins = await t.execute(
+        `INSERT INTO local_movements (business_id, item_id, item_name, type, qty, unit_price, unit_cost, customer_name, payment_method, invoice_no, share_code, note)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [business.id, item.id, item.name, type, qty, unitPrice, Number(item.cost_price || 0), customerName, paymentMethod, invoiceNo, shareCode, note]
       );
+      if (type === "SALE") {
+        saleResult = { saleId: ins.lastInsertRowid, invoiceNo, shareCode };
+      }
     });
   } catch (e) {
     return { error: e.message || "Failed to update stock." };
@@ -111,6 +133,7 @@ export async function recordLocalMovementAction(_prev, formData) {
   revalidatePath("/dashboard/local");
   return {
     ok: type === "IN" ? "Stock added." : type === "SALE" ? "Offline sale recorded." : "Stock deducted.",
+    ...saleResult,
     ts: Date.now(),
   };
 }
