@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,15 +13,20 @@ import {
   CreditCard,
   Warehouse,
   ClipboardList,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 
 const SECTIONS = [
   {
+    key: "main",
     title: null,
     items: [{ href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, exact: true }],
   },
   {
+    key: "online",
     title: "Online Stock",
+    collapsible: true,
     items: [
       { href: "/dashboard/products", label: "Online Products", short: "Online", icon: Shirt },
       { href: "/dashboard/orders", label: "Orders", short: "Orders", icon: ShoppingBag },
@@ -29,13 +35,16 @@ const SECTIONS = [
     ],
   },
   {
+    key: "local",
     title: "Local Stock",
+    collapsible: true,
     items: [
       { href: "/dashboard/local", label: "Local Inventory", short: "Local", icon: Warehouse, exact: true },
       { href: "/dashboard/local/history", label: "Stock Log & Sales", short: "Log", icon: ClipboardList },
     ],
   },
   {
+    key: "account",
     title: "Account",
     items: [
       { href: "/dashboard/settings", label: "Business Profile", short: "Profile", icon: Settings },
@@ -52,38 +61,86 @@ function isActive(pathname, item) {
 
 export function SideNav({ pendingCount = 0 }) {
   const pathname = usePathname();
+  const [openSections, setOpenSections] = useState({ online: true, local: true });
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("sm_nav_sections") || "{}");
+      if (saved && typeof saved === "object") {
+        setOpenSections((cur) => ({ ...cur, ...saved }));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggle = (key) => {
+    setOpenSections((cur) => {
+      const next = { ...cur, [key]: !cur[key] };
+      try {
+        localStorage.setItem("sm_nav_sections", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   return (
     <nav className="space-y-4 overflow-y-auto pr-1">
-      {SECTIONS.map((sec, idx) => (
-        <div key={idx} className="space-y-1">
-          {sec.title && (
-            <p className="px-3 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {sec.title}
-            </p>
-          )}
-          {sec.items.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(pathname, item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
-                  active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                <Icon size={17} />
-                <span className="flex-1 truncate">{item.label}</span>
-                {item.href === "/dashboard/orders" && pendingCount > 0 && (
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${active ? "bg-white text-slate-900" : "bg-amber-400 text-amber-950"}`}>
-                    {pendingCount}
+      {SECTIONS.map((sec) => {
+        const hasActiveChild = sec.items.some((it) => isActive(pathname, it));
+        const isOpen = !sec.collapsible || openSections[sec.key] !== false || hasActiveChild;
+
+        return (
+          <div key={sec.key} className="space-y-1">
+            {sec.title && (
+              sec.collapsible ? (
+                <button
+                  type="button"
+                  onClick={() => toggle(sec.key)}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <span className="flex items-center gap-2">
+                    {sec.title}
+                    {!isOpen && sec.key === "online" && pendingCount > 0 && (
+                      <span className="rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-bold text-amber-950">
+                        {pendingCount}
+                      </span>
+                    )}
                   </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+              ) : (
+                <p className="px-3 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {sec.title}
+                </p>
+              )
+            )}
+            {isOpen && sec.items.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(pathname, item);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                    active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon size={17} />
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {item.href === "/dashboard/orders" && pendingCount > 0 && (
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${active ? "bg-white text-slate-900" : "bg-amber-400 text-amber-950"}`}>
+                      {pendingCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        );
+      })}
     </nav>
   );
 }
