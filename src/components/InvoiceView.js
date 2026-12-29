@@ -1,61 +1,50 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Printer, Share2, Loader2, Check } from "lucide-react";
+import { Download, Printer, Share2, Loader2, Check, Image as ImageIcon } from "lucide-react";
 import { formatMoney, formatDate, fileUrl, paymentLabel } from "@/lib/utils";
+import { generatePdfBlob, shareGeneratedFile, triggerDownload } from "@/lib/invoiceExport";
 
 export default function InvoiceView({ business, order, items, backHref }) {
   const sheetRef = useRef(null);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const invoiceNo = order.invoice_no || order.code;
+
+  const showNotice = (msg) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(""), 3000);
+  };
 
   const downloadPdf = async () => {
     if (!sheetRef.current || busy) return;
-    setBusy(true);
+    setBusy("download");
     try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import("html2canvas-pro"),
-        import("jspdf"),
-      ]);
-      const canvas = await html2canvas(sheetRef.current, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-        useCORS: true,
-      });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      const imgW = pageW - 16;
-      const imgH = (canvas.height * imgW) / canvas.width;
-      pdf.addImage(imgData, "PNG", 8, 8, imgW, Math.min(imgH, pageH - 16));
-      pdf.save(`${order.invoice_no || order.code}.pdf`);
+      const blob = await generatePdfBlob(sheetRef.current);
+      triggerDownload(blob, `${invoiceNo}.pdf`);
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
 
-  const shareInvoice = async () => {
-    const url = `${window.location.origin}/track/${order.code}/invoice`;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `Invoice ${order.invoice_no || order.code} – ${business.name}`,
-          text: `Invoice for order ${order.code} (${formatMoney(order.total)})`,
-          url,
-        });
-        return;
-      } catch {
-        // fallback to copy
-      }
-    }
+  const handleShare = async (kind) => {
+    if (!sheetRef.current || busy) return;
+    setBusy(kind);
     try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.prompt("Copy invoice link:", url);
+      const result = await shareGeneratedFile({
+        element: sheetRef.current,
+        kind,
+        filenameBase: invoiceNo,
+        title: `Invoice ${invoiceNo} – ${business.name}`,
+        text: `Invoice for order ${order.code} (${formatMoney(order.total)})`,
+      });
+      if (result === "copied") showNotice("Image copied & saved (paste in WhatsApp)");
+      else if (result === "downloaded") showNotice(`${kind.toUpperCase()} downloaded to share`);
+      else if (result === "shared") showNotice("Shared!");
+    } finally {
+      setBusy("");
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
   };
 
   const paid = order.payment_status === "PAID";
@@ -70,19 +59,28 @@ export default function InvoiceView({ business, order, items, backHref }) {
             </a>
           )}
           <span className="font-mono text-sm font-semibold text-slate-600">
-            {order.invoice_no || order.code}
+            {invoiceNo}
           </span>
+          {notice && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              <Check size={12} /> {notice}
+            </span>
+          )}
           <div className="ml-auto flex flex-wrap gap-2">
-            <button type="button" onClick={shareInvoice} className="btn btn-outline btn-sm">
-              {copied ? <Check size={14} /> : <Share2 size={14} />}
-              {copied ? "Link copied" : "Share"}
+            <button type="button" onClick={() => handleShare("png")} disabled={!!busy} className="btn btn-outline btn-sm">
+              {busy === "png" ? <Loader2 size={14} className="animate-spin" /> : <ImageIcon size={14} />}
+              Share Image
+            </button>
+            <button type="button" onClick={() => handleShare("pdf")} disabled={!!busy} className="btn btn-outline btn-sm">
+              {busy === "pdf" ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}
+              Share PDF
             </button>
             <button type="button" onClick={() => window.print()} className="btn btn-outline btn-sm">
               <Printer size={14} /> Print
             </button>
-            <button type="button" onClick={downloadPdf} disabled={busy} className="btn btn-primary btn-sm">
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-              {busy ? "Generating…" : "Download PDF"}
+            <button type="button" onClick={downloadPdf} disabled={!!busy} className="btn btn-primary btn-sm">
+              {busy === "download" ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+              {busy === "download" ? "Generating…" : "Download PDF"}
             </button>
           </div>
         </div>
