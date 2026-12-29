@@ -19,36 +19,36 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+    @apply inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition duration-150 active:scale-[0.98]
       disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
   }
   .btn-primary {
-    @apply bg-slate-900 text-white hover:bg-slate-700;
+    @apply bg-slate-900 text-white shadow-xs hover:bg-slate-800;
   }
   .btn-brand {
-    @apply bg-brand-600 text-white hover:bg-brand-700;
+    @apply bg-brand-600 text-white shadow-xs hover:bg-brand-700;
   }
   .btn-outline {
-    @apply border border-slate-300 bg-white text-slate-800 hover:bg-slate-100;
+    @apply border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-400;
   }
   .btn-danger {
-    @apply bg-rose-600 text-white hover:bg-rose-700;
+    @apply bg-rose-600 text-white shadow-xs hover:bg-rose-700;
   }
   .btn-whatsapp {
-    @apply bg-[#25D366] text-white hover:bg-[#1ebe5b];
+    @apply bg-[#25D366] text-white shadow-xs hover:bg-[#1ebe5b];
   }
   .btn-sm {
-    @apply rounded-lg px-3 py-1.5 text-xs;
+    @apply min-h-[34px] rounded-lg px-3 py-1.5 text-xs;
   }
   .input {
-    @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400
+    @apply block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition
       focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-slate-700;
   }
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-slate-200/90 bg-white shadow-xs;
   }
   .badge {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;

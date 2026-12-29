@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Upload, Shirt } from "lucide-react";
+import { Upload, Shirt, QrCode, Download, Smartphone, ExternalLink } from "lucide-react";
+import QRCode from "qrcode";
 import SubmitButton from "@/components/SubmitButton";
 import StoreLink from "@/components/StoreLink";
 import { fileUrl, slugify } from "@/lib/utils";
@@ -23,7 +24,18 @@ export default function SettingsForm({ business, action, passwordAction }) {
   const [slug, setSlug] = useState(business.slug);
   const [preview, setPreview] = useState(business.logo ? fileUrl(business.logo) : null);
   const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  const [qrUrl, setQrUrl] = useState("");
+  useEffect(() => {
+    const orig = window.location.origin;
+    setOrigin(orig);
+    QRCode.toDataURL(`${orig}/install`, {
+      width: 240,
+      margin: 2,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    })
+      .then(setQrUrl)
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -159,6 +171,41 @@ export default function SettingsForm({ business, action, passwordAction }) {
           <p className={`text-sm ${pwState?.error ? "text-rose-600" : "text-emerald-700"}`}>{pwState?.error || pwState?.ok || ""}</p>
         </div>
       </form>
+
+      {/* Mobile App QR Code */}
+      <section className="card flex flex-col items-center gap-5 p-5 sm:flex-row sm:items-start">
+        <div className="shrink-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+          {qrUrl ? (
+            <img src={qrUrl} alt="Install StockMate App QR Code" className="h-44 w-44 rounded-lg" />
+          ) : (
+            <div className="grid h-44 w-44 place-items-center text-slate-300">
+              <QrCode size={48} />
+            </div>
+          )}
+        </div>
+        <div className="flex-1 space-y-3 text-center sm:text-left">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+            <Smartphone size={13} /> Mobile App Install QR
+          </div>
+          <h2 className="text-lg font-bold text-slate-900">Download / Install on Phone</h2>
+          <p className="text-sm text-slate-600">
+            Scan this QR code with your phone camera to install <b>StockMate</b> as an app on Android or iPhone.
+          </p>
+          <p className="text-xs text-slate-500">
+            දුරකථනයෙන් මෙම QR කේතය Scan කර කෙලින්ම App එක Phone එකට install කරගන්න.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">
+            {qrUrl && (
+              <a href={qrUrl} download="stockmate-app-qr.png" className="btn btn-outline btn-sm">
+                <Download size={14} /> Download QR
+              </a>
+            )}
+            <a href="/install" target="_blank" className="btn btn-primary btn-sm">
+              <ExternalLink size={14} /> Open Install Page
+            </a>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

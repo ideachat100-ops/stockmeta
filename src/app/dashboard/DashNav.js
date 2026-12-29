@@ -17,6 +17,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Menu,
+  X,
+  LogOut,
 } from "lucide-react";
 
 const SECTIONS = [
@@ -161,26 +164,93 @@ export function SideNav({ pendingCount = 0, enabled = { online: true, local: tru
 
 export function BottomNav({ pendingCount = 0, enabled = { online: true, local: true, projects: true } }) {
   const pathname = usePathname();
-  const items = visibleSections(enabled).flatMap((s) => s.items);
+  const quick = [
+    { href: "/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
+    ...(enabled.online !== false ? [{ href: "/dashboard/orders", label: "Orders", icon: ShoppingBag }] : []),
+    ...(enabled.local !== false ? [{ href: "/dashboard/local", label: "Local", icon: Warehouse, exact: true }] : []),
+    ...(enabled.projects !== false ? [{ href: "/dashboard/projects", label: "Projects", icon: FolderKanban, exact: true }] : []),
+    { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  ];
   return (
-    <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-      {items.map((item) => {
+    <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] backdrop-blur-md lg:hidden">
+      {quick.map((item) => {
         const Icon = item.icon;
         const active = isActive(pathname, item);
         return (
           <Link
             key={item.href}
             href={item.href}
-            className={`relative flex min-w-14 flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${active ? "text-slate-900" : "text-slate-400"}`}
+            className={`relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold transition ${
+              active ? "text-slate-900" : "text-slate-400 hover:text-slate-600"
+            }`}
           >
-            <Icon size={19} strokeWidth={active ? 2.4 : 2} />
-            {item.short}
+            <Icon size={20} strokeWidth={active ? 2.4 : 1.9} />
+            {item.label}
             {item.href === "/dashboard/orders" && pendingCount > 0 && (
-              <span className="absolute right-[20%] top-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">{pendingCount}</span>
+              <span className="absolute right-[24%] top-1.5 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">
+                {pendingCount}
+              </span>
             )}
           </Link>
         );
       })}
     </nav>
+  );
+}
+
+export function MobileMenuButton({ businessName, pendingCount = 0, enabled, logoutAction }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="btn btn-outline btn-sm px-2.5"
+        aria-label="Open menu"
+      >
+        <Menu size={18} />
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex bg-black/40 backdrop-blur-xs lg:hidden" onClick={() => setOpen(false)}>
+          <div
+            className="flex h-full w-72 max-w-[85vw] flex-col bg-white p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-slate-900">{businessName}</p>
+                <p className="text-xs text-slate-400">StockMate Menu</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              <SideNav pendingCount={pendingCount} enabled={enabled} />
+            </div>
+
+            <div className="mt-3 border-t border-slate-100 pt-3">
+              <form action={logoutAction}>
+                <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50">
+                  <LogOut size={18} /> Log out
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

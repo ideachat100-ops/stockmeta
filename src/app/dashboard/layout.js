@@ -5,7 +5,7 @@ import { queryOne } from "@/lib/db";
 import { fileUrl, formatDate } from "@/lib/utils";
 import { getSubscriptionInfo } from "@/lib/subscription";
 import { logoutAction } from "../(auth)/actions";
-import { SideNav, BottomNav } from "./DashNav";
+import { SideNav, BottomNav, MobileMenuButton } from "./DashNav";
 import CategoryOnboarding from "./CategoryOnboarding";
 
 export const dynamic = "force-dynamic";
@@ -51,14 +51,17 @@ export default async function DashboardLayout({ children }) {
       </aside>
 
       {/* Mobile header */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
-        <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
+      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/90 bg-white/95 px-4 py-3 shadow-2xs backdrop-blur-md lg:hidden">
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
           {logo}
           <span className="truncate text-sm font-bold">{business.name}</span>
         </Link>
-        <form action={logoutAction}>
-          <button className="btn btn-outline btn-sm" title="Log out"><LogOut size={14} /></button>
-        </form>
+        <MobileMenuButton
+          businessName={business.name}
+          pendingCount={pendingCount}
+          enabled={enabled}
+          logoutAction={logoutAction}
+        />
       </header>
 
       <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
