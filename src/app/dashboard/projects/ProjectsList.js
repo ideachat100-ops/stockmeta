@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { Plus, X, FolderKanban, Calendar, CheckCircle2, ArrowRight } from "lucide-react";
+import { Plus, X, FolderKanban, Calendar, CheckCircle2, ArrowRight, FileText } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import { formatMoney } from "@/lib/utils";
 import { createProjectAction } from "./actions";
@@ -10,6 +10,8 @@ import { createProjectAction } from "./actions";
 export default function ProjectsList({ mode = "ACTIVE", projects, totals }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [state, formAction] = useActionState(createProjectAction, null);
+  const [reportProject, setReportProject] = useState(projects[0]?.id ? String(projects[0].id) : "ALL");
+  const [reportType, setReportType] = useState("COMBINED");
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -68,6 +70,57 @@ export default function ProjectsList({ mode = "ACTIVE", projects, totals }) {
           <p className="text-xs text-slate-400">Sales − Expenses</p>
         </div>
       </div>
+
+      {/* Finished Projects PDF Report Filter */}
+      {mode === "FINISHED" && projects.length > 0 && (
+        <div className="card space-y-3 border-indigo-200 bg-indigo-50/40 p-4 sm:p-5">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <FileText size={16} className="text-indigo-600" /> Project PDF Report Filter
+            </h2>
+            <p className="text-xs text-slate-500">
+              Select a finished project and report type (Expenses only, Sales only, or Combined) to view and download PDF.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label text-xs">Select Project</label>
+              <select
+                value={reportProject}
+                onChange={(e) => setReportProject(e.target.value)}
+                className="input py-2"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name} ({p.project_date})
+                  </option>
+                ))}
+                <option value="ALL">All Finished Projects ({projects.length})</option>
+              </select>
+            </div>
+            <div>
+              <label className="label text-xs">Report Type</label>
+              <select
+                value={reportType}
+                onChange={(e) => setReportType(e.target.value)}
+                className="input py-2"
+              >
+                <option value="EXPENSES">Expenses Report Only (වියදම් පමණි)</option>
+                <option value="SALES">Sales Report Only (විකුණුම් පමණි)</option>
+                <option value="COMBINED">Combined Report (වියදම් + විකුණුම් + ලාභය)</option>
+              </select>
+            </div>
+            <div className="flex items-end">
+              <Link
+                href={`/dashboard/projects/report?projectId=${encodeURIComponent(reportProject)}&type=${reportType}`}
+                className="btn btn-primary w-full py-2"
+              >
+                <FileText size={15} /> Open / Download PDF Report
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Project Cards */}
       {projects.length === 0 ? (
